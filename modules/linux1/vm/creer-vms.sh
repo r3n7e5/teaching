@@ -12,9 +12,23 @@ set -euo pipefail
 VMS=(gw srv client)
 
 if [[ -z ${VBOXMANAGE:-} ]]; then
-    if command -v VBoxManage &>/dev/null; then VBOXMANAGE=VBoxManage
-    elif [[ -x "/c/Program Files/Oracle/VirtualBox/VBoxManage.exe" ]]; then VBOXMANAGE="/c/Program Files/Oracle/VirtualBox/VBoxManage.exe"
-    else echo "VBoxManage introuvable : définir VBOXMANAGE." >&2; exit 1; fi
+    # PATH (Linux, macOS), puis emplacements Windows vus depuis Git Bash, MSYS/Cygwin ou WSL
+    candidats=(VBoxManage vboxmanage VBoxManage.exe)
+    if [[ -n ${VBOX_MSI_INSTALL_PATH:-} ]]; then
+        candidats+=("$(cygpath -u "$VBOX_MSI_INSTALL_PATH" 2>/dev/null || echo "$VBOX_MSI_INSTALL_PATH")/VBoxManage.exe")
+    fi
+    for racine in /c /cygdrive/c /mnt/c; do
+        candidats+=("$racine/Program Files/Oracle/VirtualBox/VBoxManage.exe")
+    done
+    candidats+=(/Applications/VirtualBox.app/Contents/MacOS/VBoxManage /usr/lib/virtualbox/VBoxManage)
+    for c in "${candidats[@]}"; do
+        if command -v "$c" &>/dev/null || [[ -x $c ]]; then VBOXMANAGE=$c; break; fi
+    done
+    if [[ -z ${VBOXMANAGE:-} ]]; then
+        echo "VBoxManage introuvable. Indiquer son chemin, par exemple :" >&2
+        echo '  VBOXMANAGE="/c/Program Files/Oracle/VirtualBox/VBoxManage.exe" ./creer-vms.sh cloner valtorine-base' >&2
+        exit 1
+    fi
 fi
 vbox() { "$VBOXMANAGE" "$@"; }
 existe() { vbox showvminfo "$1" &>/dev/null; }
@@ -42,9 +56,9 @@ cloner() {
 
 Clones prêts. Pour chacun (un à la fois) :
   1. démarrer la VM, relever son adresse host-only provisoire : ip -br address
-  2. scp -r vm exploit@<adresse>:/tmp/
-  3. ssh exploit@<adresse>   puis   unset HISTFILE; sudo bash /tmp/vm/prepare-vm.sh <gw|srv|client>
-Puis : quelques « ssh exploit@192.168.56.x » (pour « last »), éteindre, et : $0 exporter
+  2. scp -r vm valtorine@<adresse>:/tmp/
+  3. ssh valtorine@<adresse>   puis   unset HISTFILE; sudo bash /tmp/vm/prepare-vm.sh <gw|srv|client>
+Puis : quelques « ssh valtorine@192.168.56.x » (pour « last »), éteindre, et : $0 exporter
 EOF
 }
 
@@ -54,7 +68,14 @@ exporter() {
         existe "$vm" || { echo "« $vm » manquante." >&2; exit 1; }
         allumee "$vm" && { echo "Éteindre d'abord « $vm »." >&2; exit 1; }
     done
-    vbox export "${VMS[@]}" -o "$sortie" --options manifest
+    local cible=$sortie
+    if [[ $VBOXMANAGE == *.exe ]] && command -v wslpath &>/dev/null; then
+        # WSL : VBoxManage.exe est un programme Windows, il lui faut un chemin Windows
+        sortie=$(realpath -m "$sortie")
+        [[ $sortie == /mnt/* ]] || echo "Attention : écrire l'.ova dans le disque Linux de WSL est lent ; préférer /mnt/c/…" >&2
+        cible=$(wslpath -w "$sortie")
+    fi
+    vbox export "${VMS[@]}" -o "$cible" --options manifest
     ls -lh "$sortie"
 }
 

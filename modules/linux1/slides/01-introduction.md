@@ -722,7 +722,7 @@ Pourquoi sort avant uniq : uniq ne compte que les lignes identiques consécutive
 Vous êtes le **nouvel administrateur de Valtorine**, une PME de 40 salariés qui distribue du matériel outdoor.
 
 - L'ancien prestataire vous laisse deux serveurs installés à la hâte
-- Un compte partagé, `exploit`, dont tout le monde connaît le mot de passe
+- Un compte partagé, `valtorine`, dont tout le monde connaît le mot de passe
 - Le contrat s'est **mal terminé**…
 
 **Votre mission** : reprendre la main, cloisonner le réseau, ouvrir proprement ce qui doit l'être, et tout tracer.
@@ -742,7 +742,7 @@ Vous êtes le **nouvel administrateur de Valtorine**, une PME de 40 salariés qu
 <rect x="180" y="175" width="300" height="64" fill="#fff" stroke="#0c3542" stroke-width="1.5"/><text x="330" y="201" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:19px;font-weight:600" fill="#0c3542">srv  .20</text><text x="330" y="224" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:16px" fill="#5f6f75">serveur de la PME : tout y tourne</text>
 <rect x="640" y="175" width="300" height="64" fill="#fff" stroke="#0c3542" stroke-width="1.5"/><text x="790" y="201" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:19px;font-weight:600" fill="#0c3542">gw  .10</text><text x="790" y="224" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:16px" fill="#5f6f75">second serveur, sans rôle défini</text>
 <text x="560" y="280" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:18px" fill="#c0392b">⚠ tout le monde voit tout   ⚠ aucun filtrage</text>
-<text x="560" y="306" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:18px" fill="#c0392b">⚠ SSH par mot de passe   ⚠ compte partagé « exploit »   ⚠ traces du prestataire ?</text>
+<text x="560" y="306" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:18px" fill="#c0392b">⚠ SSH par mot de passe   ⚠ compte partagé « valtorine »   ⚠ traces du prestataire ?</text>
 <line x1="330" y1="320" x2="330" y2="360" stroke="#c0392b" stroke-width="3" stroke-dasharray="7 5"/>
 <line x1="790" y1="320" x2="790" y2="360" stroke="#c0392b" stroke-width="3" stroke-dasharray="7 5"/>
 <rect x="120" y="360" width="880" height="54" fill="#f3f5f2" stroke="#5f6f75" stroke-width="2" stroke-dasharray="3 4"/>
@@ -1006,8 +1006,8 @@ Distribuer le mémo VirtualBox (modules/commun/memo-virtualbox.md → PDF) et le
 4. Connectez-vous depuis votre poste :
 
 ```bash
-ssh exploit@192.168.56.10       # gw
-ssh exploit@192.168.56.20       # srv
+ssh valtorine@192.168.56.10       # gw
+ssh valtorine@192.168.56.20       # srv
 ```
 
 5. Prenez un **snapshot « départ »** de chaque VM

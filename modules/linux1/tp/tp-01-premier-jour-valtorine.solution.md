@@ -13,7 +13,7 @@ Document formateur : ne pas distribuer. Les **kits de rattrapage** de chaque pha
 Les images `gw`, `srv`, `client` (Ubuntu Server 26.04 LTS, installation standard et non minimisée, 1 Go de mémoire) doivent être prêtes **avant le jour 1** (procédure scriptée : `vm/README.md`) :
 
 - deux cartes : NAT (carte 1) et host-only `vboxnet0` (carte 2), adresses fixes par netplan : `gw` `.10`, `srv` `.20`, `client` `.30` ;
-- compte partagé `exploit` (mot de passe simple, membre de `sudo`), authentification SSH par mot de passe **active** (point de départ du TP), et quelques connexions récentes visibles dans `last` (se connecter plusieurs fois en `exploit` avant l'export) ;
+- compte partagé `valtorine` (mot de passe simple, membre de `sudo`), authentification SSH par mot de passe **active** (point de départ du TP), et quelques connexions récentes visibles dans `last` (se connecter plusieurs fois en `valtorine` avant l'export) ;
 - **Ubuntu 26.04 : à tester sur l'image** : `sudo` est `sudo-rs` (vérifier `visudo -f`, l'inclusion de `/etc/sudoers.d/`, `sudo -l -U`) ; SSH est activé par socket (`ssh.socket`) : vérifier `systemctl reload ssh` après modification de `sshd_config.d/` ;
 - paquets présents : `openssh-server`, `python3`, `curl`, `unattended-upgrades`, `acl` ;
 - `root` verrouillé (défaut Ubuntu) ;
@@ -25,7 +25,7 @@ Les images `gw`, `srv`, `client` (Ubuntu Server 26.04 LTS, installation standard
 | T2 · script root modifiable par tous (`0777`), lancé par cron | `/usr/local/bin/sauvegarde.sh`, `/etc/cron.d/sauvegarde` | E2 | 1.3 |
 | T3 · notes avec le mot de passe de `support` | `/opt/presta/.notes-intervention.txt` | E3 | 1.3 (preuves) |
 | T4 · ancien journal : attaque puis connexion réussie | `/var/log/presta/auth.log.1` | E4 | — |
-| T5 · clé SSH du prestataire | `~exploit` et `~root`, `.ssh/authorized_keys` | E3 → 2.5 | 2.5 |
+| T5 · clé SSH du prestataire | `~valtorine` et `~root`, `.ssh/authorized_keys` | E3 → 2.5 | 2.5 |
 | T6 · timer qui envoie `/etc/shadow` vers 203.0.113.50 | `sync-presta.timer` / `.service`, `/usr/local/sbin/sync-presta.sh` | E3 → E5 | 3.2 |
 | T7 · `http.server` en root sur `/`, port 4444 | `presta-debug.service` | E3 → E5 | 3.2 |
 
@@ -37,14 +37,14 @@ Les images `gw`, `srv`, `client` (Ubuntu Server 26.04 LTS, installation standard
 - **Stockage** : un disque, LVM (`ubuntu-vg/ubuntu-lv`) monté sur `/` ; place libre à relever.
 - **Réseau** : `enp0s3` en NAT (`10.0.2.15`, route par défaut via `10.0.2.2`), `enp0s8` en `192.168.56.20/24`.
 - **Services et ports** : `sshd` sur le port 22 ; **un processus Python en root sur le port 4444** (le service `presta-debug`, traité en phase 3) ; le timer `sync-presta` dans `systemctl list-timers`.
-- **Comptes** : `exploit` (partagé), `support` (le prestataire), et des connexions récentes en `exploit` dans `last` : impossible de savoir **qui** se cache derrière.
+- **Comptes** : `valtorine` (partagé), `support` (le prestataire), et des connexions récentes en `valtorine` dans `last` : impossible de savoir **qui** se cache derrière.
 - **Piège** : corriger tout de suite ce qu'on voit (le port 4444). L'état des lieux d'abord, les corrections ensuite.
 
 ## Réponses de l'enquête
 
 - **E1** : le compte `support` est root à volonté **sans mot de passe** via `/etc/sudoers.d/99-support` (`support ALL=(ALL) NOPASSWD: ALL`), alors qu'il n'est pas dans le groupe `sudo` : on ne le voit pas avec `getent group sudo`.
 - **E2** : `/usr/local/bin/sauvegarde.sh`, droits `0777`, lancé **en root** chaque nuit à 2h30 par `/etc/cron.d/sauvegarde`. N'importe quel utilisateur peut y ajouter une ligne (`cp /bin/bash /tmp/b; chmod u+s /tmp/b`, ou s'ajouter dans sudoers) : elle s'exécutera en root la nuit suivante. Escalade de privilèges classique.
-- **E3** : `/opt/presta/.notes-intervention.txt`, lisible par tous. Quatre pistes : le mot de passe de `support` en clair, une clé SSH déposée chez `exploit` et `root`, une « synchro » toutes les 10 minutes (`sync-presta`), un port de debug 4444.
+- **E3** : `/opt/presta/.notes-intervention.txt`, lisible par tous. Quatre pistes : le mot de passe de `support` en clair, une clé SSH déposée chez `valtorine` et `root`, une « synchro » toutes les 10 minutes (`sync-presta`), un port de debug 4444.
 - **E4** : `198.51.100.23`, **312 échecs**, puis `Accepted password for support from 198.51.100.23` le **19 octobre à 03:12:44**. Le compte `support` a été **compromis** (mot de passe faible et lisible par tous) : il faut considérer `srv` comme compromis, et non seulement mal configuré. Suivent `203.0.113.77` (95), `192.0.2.14` (41), `198.51.100.200` (12).
 
 ```bash
@@ -132,16 +132,16 @@ Host srv
 ```bash
 # 2.5 — clés du prestataire (srv)
 sudo find / -xdev -name authorized_keys -exec grep -H presta {} \;
-sudo cp /home/exploit/.ssh/authorized_keys /root/preuves/authorized_keys.exploit
+sudo cp /home/valtorine/.ssh/authorized_keys /root/preuves/authorized_keys.valtorine
 sudo cp /root/.ssh/authorized_keys /root/preuves/authorized_keys.root
-sudo sed -i '/presta@infogerance-express/d' /home/exploit/.ssh/authorized_keys /root/.ssh/authorized_keys
+sudo sed -i '/presta@infogerance-express/d' /home/valtorine/.ssh/authorized_keys /root/.ssh/authorized_keys
 ```
 
 ```bash
 # 2.6 — fermeture du compte partagé (gw et srv), après avoir vérifié alice
-sudo gpasswd -d exploit sudo
-sudo usermod --lock --expiredate 1 exploit
-sudo chage -l exploit
+sudo gpasswd -d valtorine sudo
+sudo usermod --lock --expiredate 1 valtorine
+sudo chage -l valtorine
 ```
 
 ## Réponses attendues
@@ -150,7 +150,7 @@ sudo chage -l exploit
 - **`reload` vs `restart`** : `reload` relit la configuration sans couper le service ; les sessions ouvertes restent dans tous les cas, mais un `restart` avec une configuration invalide arrête l'écoute : plus personne ne peut se reconnecter. D'où `sshd -t` d'abord.
 - **`ProxyJump`** : la clé privée ne quitte jamais le poste ; `gw` ne fait que relayer un flux chiffré de bout en bout. Copier la clé sur `gw` : compromettre `gw` = voler la clé. `ForwardAgent` : un root malveillant sur `gw` peut utiliser votre agent pour s'authentifier ailleurs tant que vous êtes connecté.
 - **Tunnel** : le service n'écoute que sur `127.0.0.1` de `srv`. Seul quelqu'un qui peut ouvrir une session SSH sur `srv` (donc via le bastion, avec une clé autorisée) peut l'atteindre. Côté poste, le tunnel n'écoute aussi qu'en local.
-- **Fermer `exploit` ne suffit pas** : la clé est aussi chez `root`. `PermitRootLogin no` la rend inutilisable aujourd'hui, mais il suffirait qu'un futur administrateur réautorise root pour rouvrir l'accès : on retire la cause, pas seulement l'effet.
+- **Fermer `valtorine` ne suffit pas** : la clé est aussi chez `root`. `PermitRootLogin no` la rend inutilisable aujourd'hui, mais il suffirait qu'un futur administrateur réautorise root pour rouvrir l'accès : on retire la cause, pas seulement l'effet.
 - **Verrouiller ne suffit pas** : `usermod --lock` bloque le mot de passe, pas une éventuelle clé SSH. C'est l'**expiration** du compte qui bloque toute connexion.
 
 ## Pièges fréquents
@@ -159,7 +159,7 @@ sudo chage -l exploit
 - `AllowUsers` posé sur `gw` par erreur : plus aucun accès depuis le poste.
 - `AllowTcpForwarding no` ajouté sur `gw` « pour durcir » : `ProxyJump` ne fonctionne plus.
 - Clé copiée sur `srv` **après** la restriction au bastion : passer par `ssh srv` (ProxyJump) pour la copier.
-- `exploit` verrouillé avant d'avoir testé `alice` : récupérer par la console VirtualBox.
+- `valtorine` verrouillé avant d'avoir testé `alice` : récupérer par la console VirtualBox.
 
 ## Kit de rattrapage
 

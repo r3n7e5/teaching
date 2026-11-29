@@ -20,7 +20,7 @@ Les fondamentaux vus en introduction (architecture, arborescence, utilisateurs, 
 
 **Valtorine** est une PME de 40 salariés qui distribue du matériel outdoor. Jusqu'ici, son informatique était confiée à un prestataire, **InfoGérance Express**. Le contrat s'est mal terminé, et vous êtes recruté comme **administrateur système** pour reprendre la main.
 
-Le prestataire vous laisse deux serveurs Ubuntu installés à la hâte. Tout le monde s'y connecte avec le même compte, `exploit`, dont le mot de passe circule par messagerie. Les connexions SSH se font par mot de passe, et rien n'est automatisé. Et le prestataire a peut-être laissé plus que de la négligence sur `srv`.
+Le prestataire vous laisse deux serveurs Ubuntu installés à la hâte. Tout le monde s'y connecte avec le même compte, `valtorine`, dont le mot de passe circule par messagerie. Les connexions SSH se font par mot de passe, et rien n'est automatisé. Et le prestataire a peut-être laissé plus que de la négligence sur `srv`.
 
 Votre mission dans ce TP : **faire l'état des lieux, enquêter, puis reprendre la main** proprement.
 
@@ -30,7 +30,7 @@ Votre mission dans ce TP : **faire l'état des lieux, enquêter, puis reprendre 
 | `gw` | second serveur, futur bastion SSH | `192.168.56.10` |
 | `srv` | serveur principal de Valtorine | `192.168.56.20` |
 
-Chaque VM a deux cartes : NAT (accès Internet) et host-only (`192.168.56.0/24`). Compte de départ : `exploit`, mot de passe communiqué en séance.
+Chaque VM a deux cartes : NAT (accès Internet) et host-only (`192.168.56.0/24`). Compte de départ : `valtorine`, mot de passe communiqué en séance.
 
 ::: attention
 **Gardez toujours une session ouverte** quand vous modifiez la configuration SSH ou sudo : c'est elle qui vous sauvera si vous vous enfermez dehors. En dernier recours, la console VirtualBox reste accessible.
@@ -46,7 +46,7 @@ Chaque VM a deux cartes : NAT (accès Internet) et host-only (`192.168.56.0/24`)
 
 ## 1.1 La fiche d'identité du serveur
 
-Avant de modifier quoi que ce soit, on regarde. Connectez-vous en `exploit` sur `srv` et remplissez dans votre journal la **fiche d'identité** du serveur :
+Avant de modifier quoi que ce soit, on regarde. Connectez-vous en `valtorine` sur `srv` et remplissez dans votre journal la **fiche d'identité** du serveur :
 
 | Rubrique | Commandes utiles | À relever |
 |---|---|---|
@@ -61,7 +61,7 @@ Avant de modifier quoi que ce soit, on regarde. Connectez-vous en `exploit` sur 
 
 ❓ Quels services écoutent sur le réseau ? L'un d'eux vous semble-t-il anormal ? Notez-le : vous le traiterez en phase 3.
 
-❓ Qui s'est connecté récemment, et avec quel compte ? Qu'est-ce que ça vous apprend sur le compte `exploit` ?
+❓ Qui s'est connecté récemment, et avec quel compte ? Qu'est-ce que ça vous apprend sur le compte `valtorine` ?
 
 ## 1.2 Enquête : ce que le prestataire a laissé
 
@@ -231,7 +231,7 @@ ssh -N -L 8080:127.0.0.1:8080 srv
 
 Les notes l'annonçaient : le prestataire a déposé sa clé SSH sur `srv`. Retrouvez **tous** les fichiers `authorized_keys` qui la contiennent (une seule commande `find` suffit), conservez-les dans `/root/preuves`, puis retirez la clé.
 
-❓ Pourquoi fermer le compte `exploit` (étape suivante) ne suffit-il pas à couper cet accès ?
+❓ Pourquoi fermer le compte `valtorine` (étape suivante) ne suffit-il pas à couper cet accès ?
 
 ## 2.6 Fermer le compte partagé
 
@@ -239,7 +239,7 @@ Les notes l'annonçaient : le prestataire a déposé sa clé SSH sur `srv`. Retr
 Avant de continuer, vérifiez qu'**`alice` se connecte par clé et obtient `sudo`** sur les deux machines.
 :::
 
-Sur `gw` et `srv`, retirez `exploit` du groupe `sudo`, puis verrouillez le compte et faites-le expirer. Vérifiez qu'il ne peut plus se connecter.
+Sur `gw` et `srv`, retirez `valtorine` du groupe `sudo`, puis verrouillez le compte et faites-le expirer. Vérifiez qu'il ne peut plus se connecter.
 
 ::: encadre
 **Jalon J2 · Accès SSH** — à valider avec le formateur
@@ -248,7 +248,7 @@ Sur `gw` et `srv`, retirez `exploit` du groupe `sudo`, puis verrouillez le compt
 - connexion de `root` interdite ;
 - `srv` n'accepte SSH que depuis `gw` ;
 - plus aucune clé du prestataire sur `srv` ;
-- `exploit` ne peut plus se connecter.
+- `valtorine` ne peut plus se connecter.
 :::
 
 ::: astuce

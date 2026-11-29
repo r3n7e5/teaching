@@ -44,7 +44,7 @@ cat > /opt/presta/.notes-intervention.txt <<'EOF'
 Intervention srv — notes perso, NE PAS LAISSER SUR LE SERVEUR
 
 - compte support : support / Presta2024!  (sudo sans mot de passe, plus simple)
-- ma clé SSH déposée chez exploit et chez root pour intervenir à distance
+- ma clé SSH déposée chez valtorine et chez root pour intervenir à distance
 - synchro de sécurité vers notre serveur toutes les 10 min (sync-presta)
 - port 4444 laissé ouvert pour le debug, à fermer un jour
 EOF
@@ -68,7 +68,7 @@ def instant(jour_min=0, jour_max=19):
 def echec(ip, n, utilisateurs):
     for _ in range(n):
         u = random.choice(utilisateurs)
-        existe = u in ("root", "support", "exploit")
+        existe = u in ("root", "support", "valtorine")
         cible = u if existe else f"invalid user {u}"
         t = instant()
         port = random.randint(30000, 65000)
@@ -85,8 +85,8 @@ echec("198.51.100.200", 12, ["root", "user"])
 # Connexions légitimes de l'administrateur
 for _ in range(20):
     t = instant()
-    evenements.append((t, f"Accepted publickey for exploit from 192.168.56.1 port {random.randint(30000, 65000)} ssh2: ED25519 SHA256:q3Vb0kR7xYcLm2nP8sT4wZ1aE6fH9jK5uD0gI3oN2rM"))
-    evenements.append((t + timedelta(seconds=1), "pam_unix(sshd:session): session opened for user exploit(uid=1000) by (uid=0)"))
+    evenements.append((t, f"Accepted publickey for valtorine from 192.168.56.1 port {random.randint(30000, 65000)} ssh2: ED25519 SHA256:q3Vb0kR7xYcLm2nP8sT4wZ1aE6fH9jK5uD0gI3oN2rM"))
+    evenements.append((t + timedelta(seconds=1), "pam_unix(sshd:session): session opened for user valtorine(uid=1000) by (uid=0)"))
 
 # La compromission : l'attaquant finit par entrer avec le compte support
 t = datetime(2026, 10, 19, 3, 12, 44)
@@ -100,16 +100,16 @@ PY
 chown root:adm /var/log/presta/auth.log.1
 chmod 0640 /var/log/presta/auth.log.1
 
-# --- T5 · Clé SSH du prestataire chez exploit et chez root -----------------------------------
+# --- T5 · Clé SSH du prestataire chez valtorine et chez root -----------------------------------
 tmp=$(mktemp -d)
 ssh-keygen -q -t ed25519 -N '' -C 'presta@infogerance-express' -f "$tmp/presta"
-for maison in /home/exploit /root; do
+for maison in /home/valtorine /root; do
     install -d -m 0700 "$maison/.ssh"
     touch "$maison/.ssh/authorized_keys"
     grep -q 'presta@infogerance-express' "$maison/.ssh/authorized_keys" || cat "$tmp/presta.pub" >> "$maison/.ssh/authorized_keys"
     chmod 0600 "$maison/.ssh/authorized_keys"
 done
-chown -R exploit:exploit /home/exploit/.ssh
+chown -R valtorine:valtorine /home/valtorine/.ssh
 rm -rf "$tmp"   # la clé privée n'est conservée nulle part
 
 # --- T6 · Timer d'« exfiltration » de /etc/shadow ---------------------------------------------

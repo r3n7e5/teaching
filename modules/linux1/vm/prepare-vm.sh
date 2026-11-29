@@ -2,17 +2,17 @@
 # prepare-vm.sh — met un clone de la VM de base dans l'état de départ du TP1 (Linux 1).
 #
 # À lancer en root dans le clone, depuis une copie du dossier vm/ (avec prepare-srv.sh à côté) :
-#     unset HISTFILE                          # sinon cette commande finit dans l'historique d'exploit
+#     unset HISTFILE                          # sinon cette commande finit dans l'historique de valtorine
 #     sudo bash /tmp/vm/prepare-vm.sh srv     # gw | srv | client
 #
 # Ce que fait le script :
-#   nom d'hôte, netplan (NAT en DHCP + host-only fixe), paquets, compte exploit dans sudo,
+#   nom d'hôte, netplan (NAT en DHCP + host-only fixe), paquets, compte valtorine dans sudo,
 #   SSH par mot de passe actif, root verrouillé, nouveaux machine-id et clés d'hôte SSH (clones),
 #   traces du prestataire sur srv (prepare-srv.sh), effacement des traces de la préparation, redémarrage.
 #
 # Options (variables d'environnement) :
 #   PAS_DE_REBOOT=1   ne pas redémarrer à la fin
-#   GARDER_CLES=1     ne pas vider ~exploit/.ssh/authorized_keys (clé du formateur ajoutée pour la préparation)
+#   GARDER_CLES=1     ne pas vider ~valtorine/.ssh/authorized_keys (clé du formateur ajoutée pour la préparation)
 set -euo pipefail
 
 ROLE=${1:-}
@@ -73,13 +73,13 @@ EOF
 chmod 0600 /etc/netplan/50-valtorine.yaml
 netplan generate
 
-etape "Compte exploit"
-if ! id exploit &>/dev/null; then
-    useradd --create-home --shell /bin/bash --comment "Compte d'exploitation" exploit
-    echo "Mot de passe du compte partagé exploit :"
-    passwd exploit
+etape "Compte valtorine"
+if ! id valtorine &>/dev/null; then
+    useradd --create-home --shell /bin/bash --comment "Compte partage Valtorine" valtorine
+    echo "Mot de passe du compte partagé valtorine :"
+    passwd valtorine
 fi
-usermod -aG sudo exploit
+usermod -aG sudo valtorine
 passwd -l root >/dev/null
 
 etape "SSH : authentification par mot de passe active (point de départ du TP)"
@@ -87,10 +87,10 @@ for f in /etc/ssh/sshd_config.d/*.conf; do
     [[ -e $f ]] && grep -qi '^\s*PasswordAuthentication' "$f" && rm -f "$f"
 done
 if [[ -z ${GARDER_CLES:-} ]]; then
-    install -d -m 0700 -o exploit -g exploit /home/exploit/.ssh
-    : > /home/exploit/.ssh/authorized_keys
-    chown exploit:exploit /home/exploit/.ssh/authorized_keys
-    chmod 0600 /home/exploit/.ssh/authorized_keys
+    install -d -m 0700 -o valtorine -g valtorine /home/valtorine/.ssh
+    : > /home/valtorine/.ssh/authorized_keys
+    chown valtorine:valtorine /home/valtorine/.ssh/authorized_keys
+    chmod 0600 /home/valtorine/.ssh/authorized_keys
 fi
 
 etape "Identité de la machine (indispensable pour des clones)"
@@ -110,15 +110,15 @@ etape "Effacement des traces de la préparation"
 journalctl --rotate >/dev/null 2>&1 || true
 journalctl --vacuum-time=1s >/dev/null 2>&1 || true
 for f in /var/log/auth.log /var/log/syslog /var/log/btmp; do [[ -f $f ]] && : > "$f"; done
-rm -f /var/log/cloud-init*.log /home/exploit/.bash_history /root/.bash_history /home/exploit/.lesshst
+rm -f /var/log/cloud-init*.log /home/valtorine/.bash_history /root/.bash_history /home/valtorine/.lesshst
 [[ $ICI == /tmp/* ]] && rm -rf "$ICI"
 
 etape "Contrôle"
 sshd -T 2>/dev/null | grep -E '^passwordauthentication' || true
-id exploit
+id valtorine
 [[ $ROLE == srv ]] && { systemctl is-enabled presta-debug.service sync-presta.timer || true; }
 echo
-echo "VM $ROLE prête. Après le redémarrage : ssh exploit@192.168.56.${OCTET}"
-echo "Rappel : vous connecter 3 ou 4 fois en exploit depuis le poste (sortie de « last »), puis éteindre."
+echo "VM $ROLE prête. Après le redémarrage : ssh valtorine@192.168.56.${OCTET}"
+echo "Rappel : vous connecter 3 ou 4 fois en valtorine depuis le poste (sortie de « last »), puis éteindre."
 
 [[ -n ${PAS_DE_REBOOT:-} ]] || { sleep 3; systemctl reboot; }

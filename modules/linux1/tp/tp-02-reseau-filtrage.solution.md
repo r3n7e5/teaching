@@ -53,7 +53,7 @@ sudo sysctl --system
 # ~/.ssh/config sur le poste
 Host client
     HostName 10.42.10.30
-    User exploit          # ou alice si créée sur client
+    User valtorine          # ou alice si créée sur client
     ProxyJump gw
 ```
 

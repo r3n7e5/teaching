@@ -35,7 +35,7 @@ Commandes de base, droits *user / group / other*, installation de paquets, édit
 | `pfsense` | pare-feu d'entreprise (à partir du TP2, phase 3) : WAN, LAN `10.42.10.0/24`, DMZ `10.42.20.0/24`, SERVEURS `10.42.30.0/24` |
 | `web` | site vitrine et proxy web, en DMZ (à partir du TP3) |
 
-Univers : **Valtorine**, PME de 40 salariés ; compte partagé de départ `exploit`. VM Linux fournies préinstallées (Ubuntu Server 26.04 LTS minimal, ~1 Go chacune, jamais plus de 4 allumées), à télécharger **avant le jour 1** ; pfSense installé depuis l'ISO. Spécifications des images : voir le corrigé du TP1 (« Préparation des VM fournies ») ; les traces de l'enquête sont déposées sur `srv` par [`vm/prepare-srv.sh`](vm/prepare-srv.sh).
+Univers : **Valtorine**, PME de 40 salariés ; compte partagé de départ `valtorine`. VM Linux fournies préinstallées (Ubuntu Server 26.04 LTS, installation standard, 1 Go chacune, jamais plus de 4 allumées), à télécharger **avant le jour 1** ; pfSense installé depuis l'ISO. Spécifications des images : voir le corrigé du TP1 (« Préparation des VM fournies ») ; les traces de l'enquête sont déposées sur `srv` par [`vm/prepare-srv.sh`](vm/prepare-srv.sh).
 
 ## Organisation pédagogique
 

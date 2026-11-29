@@ -5,7 +5,7 @@ Trois scripts, à garder **hors** des VM distribuées :
 | Script | Où | Rôle |
 |---|---|---|
 | `creer-vms.sh` | poste du formateur (Linux, macOS, Git Bash) | clone la VM de base en `gw`, `srv`, `client` ; exporte l'`.ova` |
-| `prepare-vm.sh` | dans chaque clone, en root | nom, réseau, paquets, compte `exploit`, SSH, identité unique, nettoyage |
+| `prepare-vm.sh` | dans chaque clone, en root | nom, réseau, paquets, compte `valtorine`, SSH, identité unique, nettoyage |
 | `prepare-srv.sh` | appelé par `prepare-vm.sh srv` | traces de l'ancien prestataire (T1 à T7) |
 
 ## 1. La VM de base (à la main, une seule fois)
@@ -19,7 +19,7 @@ ISO : **Ubuntu Server 26.04 LTS**, amd64 (`ubuntu-26.04-live-server-amd64.iso`, 
 | Nom | `valtorine-base` |
 | ISO | l'ISO ci-dessus, en cochant **« Ignorer l'installation automatisée »** : sinon VirtualBox installe lui-même, avec son propre compte |
 | Mémoire, processeurs | **2 Go**, 2 processeurs pendant l'installation (les clones passent à 1 Go et 1 processeur) |
-| Disque | VDI, dynamiquement alloué, **15 Go** |
+| Disque | VDI, dynamiquement alloué, **60 Go** (seule la place réellement écrite est consommée) |
 | Réseau | carte 1 **NAT** ; carte 2 **Réseau privé hôte**, adaptateur en `192.168.56.1` |
 
 ### Dans l'installateur Ubuntu
@@ -32,15 +32,15 @@ ISO : **Ubuntu Server 26.04 LTS**, amd64 (`ubuntu-26.04-live-server-amd64.iso`, 
 | Type d'installation | **Ubuntu Server**, pas *(minimized)* : la version minimisée retire les pages `man` |
 | Réseau | laisser par défaut : `enp0s3` en `10.0.2.15`, `enp0s8` en `192.168.56.10x` (DHCP) |
 | Proxy, miroir | par défaut |
-| Stockage | *Use an entire disk*, **LVM coché** (défaut). Ne pas agrandir `ubuntu-lv` : la place libre du groupe sert au TP bonus |
-| Profil | *Your name* : `Exploitation` · *Server name* : `valtorine-base` · *Username* : **`exploit`** · *Password* : voir ci-dessous |
+| Stockage | *Use an entire disk*, **LVM coché** (défaut). Ne pas agrandir `ubuntu-lv` (environ la moitié du disque) : la place libre du groupe sert au TP bonus |
+| Profil | *Your name* : `Valtorine` · *Server name* : `valtorine-base` · *Username* : **`valtorine`** · *Password* : voir ci-dessous |
 | Ubuntu Pro | *Skip for now* |
 | SSH | **Install OpenSSH server** coché ; *Allow password authentication over SSH* coché si la case existe ; **pas** d'import de clé |
 | Snaps proposés | aucun |
 
 Une fois l'installation terminée : *Reboot now*, puis Entrée si l'installateur demande de retirer le support d'installation.
 
-**Le compte de base est `exploit`** : c'est le compte partagé du scénario, le point de départ du TP1. Ne pas créer d'autre compte (ni `alice`, ni `formateur`) : les étudiants créeront les comptes nominatifs eux-mêmes. Choisir un mot de passe simple, qui « circule par messagerie », par exemple `Valtorine2026` : il est donné aux étudiants en séance. Toutes les VM ont le même, puisqu'elles sont clonées.
+**Le compte de base est `valtorine`** : c'est le compte partagé du scénario, le point de départ du TP1. Ne pas créer d'autre compte (ni `alice`, ni `formateur`) : les étudiants créeront les comptes nominatifs eux-mêmes. Choisir un mot de passe simple, qui « circule par messagerie », par exemple `Valtorine2026` : il est donné aux étudiants en séance. Toutes les VM ont le même, puisqu'elles sont clonées.
 
 ### Avant de cloner
 
@@ -64,8 +64,8 @@ Inutile d'installer les additions invité de VirtualBox.
 ip -br address
 
 # sur le poste
-scp -r vm exploit@192.168.56.10x:/tmp/
-ssh exploit@192.168.56.10x
+scp -r vm valtorine@192.168.56.10x:/tmp/
+ssh valtorine@192.168.56.10x
 unset HISTFILE; sudo bash /tmp/vm/prepare-vm.sh srv      # gw | srv | client
 ```
 
@@ -74,10 +74,10 @@ La VM redémarre sur son adresse définitive : `gw` `.10`, `srv` `.20`, `client`
 ## 4. Vérifier, puis exporter
 
 ```bash
-ssh exploit@192.168.56.20        # 3 ou 4 fois par VM : elles apparaîtront dans « last »
+ssh valtorine@192.168.56.20        # 3 ou 4 fois par VM : elles apparaîtront dans « last »
 ```
 
-Sur `srv`, en `exploit` : `sudo -l -U support`, `ss -tlnp | grep 4444`, `systemctl list-timers sync-presta.timer`, puis jouer E1 à E4. Points à tester sur la 26.04 : `sudo-rs` (lecture de `sudoers.d`, `visudo -f`), `ssh.socket` (prise en compte d'un fichier de `sshd_config.d/`).
+Sur `srv`, en `valtorine` : `sudo -l -U support`, `ss -tlnp | grep 4444`, `systemctl list-timers sync-presta.timer`, puis jouer E1 à E4. Points à tester sur la 26.04 : `sudo-rs` (lecture de `sudoers.d`, `visudo -f`), `ssh.socket` (prise en compte d'un fichier de `sshd_config.d/`).
 
 Éteindre les trois VM, puis :
 

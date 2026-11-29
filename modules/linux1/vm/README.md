@@ -1,12 +1,13 @@
 # Préparer les VM du TP1 (formateur)
 
-Trois scripts, à garder **hors** des VM distribuées :
+Quatre scripts, à garder **hors** des VM distribuées :
 
 | Script | Où | Rôle |
 |---|---|---|
 | `creer-vms.sh` | poste du formateur (Linux, macOS, Git Bash) | clone la VM de base en `gw`, `srv`, `client` ; exporte l'`.ova` |
 | `prepare-vm.sh` | dans chaque clone, en root | nom, réseau, paquets, compte `valtorine`, SSH, identité unique, nettoyage |
 | `prepare-srv.sh` | appelé par `prepare-vm.sh srv` | traces de l'ancien prestataire (T1 à T7) |
+| `verifier-vm.sh` | dans chaque VM préparée, en root | contrôle OK / KO de tout ce qui précède (`--ssh` : test de `sshd_config.d`) |
 
 ## 1. La VM de base (à la main, une seule fois)
 
@@ -54,7 +55,9 @@ Inutile d'installer les additions invité de VirtualBox.
 ## 2. Les clones
 
 ```bash
-./creer-vms.sh cloner <nom-de-la-vm-de-base>
+./creer-vms.sh cloner <nom-de-la-vm-de-base>          # gw, srv et client
+./creer-vms.sh cloner <nom-de-la-vm-de-base> srv      # une seule
+./creer-vms.sh supprimer srv                          # pour la refaire : supprime la VM et son disque (confirmation)
 ```
 
 ## 3. Chaque clone, un à la fois
@@ -73,11 +76,19 @@ La VM redémarre sur son adresse définitive : `gw` `.10`, `srv` `.20`, `client`
 
 ## 4. Vérifier, puis exporter
 
+Le contrôle laisse des traces (historique, lignes `sudo` du journal) où les étudiants liraient les réponses : on le fait entre un snapshot et sa restauration.
+
 ```bash
-ssh valtorine@192.168.56.20        # 3 ou 4 fois par VM : elles apparaîtront dans « last »
+V="/mnt/c/Program Files/Oracle/VirtualBox/VBoxManage.exe"
+"$V" snapshot srv take prete
+scp vm/verifier-vm.sh valtorine@192.168.56.20:/tmp/       # ce script seul
+ssh valtorine@192.168.56.20
+unset HISTFILE; sudo bash /tmp/verifier-vm.sh srv --ssh   # OK / KO par point ; --ssh teste sshd_config.d
 ```
 
-Sur `srv`, en `valtorine` : `sudo -l -U support`, `ss -tlnp | grep 4444`, `systemctl list-timers sync-presta.timer`, puis jouer E1 à E4. Points à tester sur la 26.04 : `sudo-rs` (lecture de `sudoers.d`, `visudo -f`), `ssh.socket` (prise en compte d'un fichier de `sshd_config.d/`).
+`--ssh` vérifie le point incertain de la 26.04 : un fichier ajouté dans `sshd_config.d/` est-il pris en compte par `systemctl reload ssh` (socket `ssh.socket`) ? Si le script répond « restart oui », corriger l'étape 2.2 du TP1. Côté `srv`, il contrôle aussi que `sudo-rs` applique bien `sudoers.d/99-support` et que les traces T1 à T7 sont en place.
+
+Ensuite : éteindre, `"$V" snapshot srv restore prete`, redémarrer, se connecter 3 ou 4 fois depuis le poste (`ssh valtorine@192.168.56.20`, puis `exit`) pour remplir `last`, éteindre. Même chose pour `gw` (et `client`).
 
 Éteindre les VM, puis exporter **un fichier par VM** (`valtorine-gw.ova`, `valtorine-srv.ova`, `valtorine-client.ova`) :
 

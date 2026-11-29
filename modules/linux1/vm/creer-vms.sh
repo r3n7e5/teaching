@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # creer-vms.sh — côté poste du formateur : clone la VM de base en gw, srv, client, puis exporte l'.ova.
 #
-#     ./creer-vms.sh cloner <vm-de-base>      # crée gw, srv, client (clones intégraux, VM de base éteinte)
+#     ./creer-vms.sh cloner <vm-de-base> [vm…] # crée gw, srv, client, ou seulement celles indiquées (VM de base éteinte)
 #     ./creer-vms.sh exporter [dossier] [vm…]  # un .ova par VM : valtorine-gw.ova, valtorine-srv.ova…
 #     ./creer-vms.sh discard [vm…]            # disque en SSD + discard (fait par « cloner ») : fstrim rend la place
+#     ./creer-vms.sh supprimer <vm…>          # supprime gw, srv ou client ET leur disque (confirmation demandée)
 #
 # Linux / macOS, ou Git Bash sous Windows. Variables facultatives :
 #   VBOXMANAGE  chemin de VBoxManage (détecté sinon)
@@ -54,7 +55,11 @@ activer_discard() {
 }
 
 cloner() {
-    local base=${1:?Usage : $0 cloner <vm-de-base>}
+    local base=${1:?Usage : $0 cloner <vm-de-base> [gw|srv|client…]}; shift
+    (( $# )) || set -- "${VMS[@]}"
+    for vm in "$@"; do
+        [[ " ${VMS[*]} " == *" $vm "* ]] || { echo "« $vm » : nom attendu parmi ${VMS[*]}." >&2; exit 1; }
+    done
     existe "$base" || {
         echo "VM « $base » introuvable. VM connues de VirtualBox :" >&2
         vbox list vms | tr -d '\r' >&2
@@ -66,7 +71,7 @@ cloner() {
     vbox list hostonlyifs | tr -d '\r' | grep -A3 "^Name: *$hostonly\$" | grep -q '192\.168\.56\.1$' \
         || echo "Attention : « $hostonly » n'est pas en 192.168.56.1, les adresses des TP ne colleront pas." >&2
 
-    for vm in "${VMS[@]}"; do
+    for vm in "$@"; do
         if existe "$vm"; then echo "« $vm » existe déjà : ignorée."; continue; fi
         echo "== $vm"
         vbox clonevm "$base" --name "$vm" --mode machine --register   # nouvelles adresses MAC par défaut
@@ -85,9 +90,28 @@ Puis : quelques « ssh valtorine@192.168.56.x » (pour « last »), éteindre, e
 EOF
 }
 
+# Supprime des clones (VM + disques + snapshots). Limité à gw, srv, client : la VM de base est protégée.
+supprimer() {
+    (( $# )) || { echo "Usage : $0 supprimer <gw|srv|client…>" >&2; exit 1; }
+    for vm in "$@"; do
+        [[ " ${VMS[*]} " == *" $vm "* ]] || { echo "« $vm » : seules ${VMS[*]} peuvent être supprimées." >&2; exit 1; }
+        existe "$vm" || { echo "« $vm » n'existe pas." >&2; exit 1; }
+        allumee "$vm" && { echo "Éteindre d'abord « $vm »." >&2; exit 1; }
+    done
+    local reponse
+    read -r -p "Supprimer définitivement $* (VM, disques et snapshots) ? Taper « oui » : " reponse
+    [[ $reponse == oui ]] || { echo "Annulé."; exit 1; }
+    for vm in "$@"; do
+        vbox unregistervm "$vm" --delete
+        echo "« $vm » supprimée."
+    done
+}
+
 # Un fichier par VM : valtorine-<vm>.ova (distribution séparée, < 4 Go pour les clés en FAT32).
 exporter() {
     local dossier=${1:-.}; shift || true
+    # Chemin Windows (C:\…) donné sous WSL : le convertir en /mnt/c/…
+    if [[ $dossier =~ ^[A-Za-z]:[\\/] ]] && command -v wslpath &>/dev/null; then dossier=$(wslpath -u "$dossier"); fi
     (( $# )) || set -- "${VMS[@]}"
     mkdir -p "$dossier"
     for vm in "$@"; do
@@ -102,7 +126,8 @@ exporter() {
         local sortie="$dossier/valtorine-$vm.ova" cible
         cible=$sortie
         # WSL : VBoxManage.exe est un programme Windows, il lui faut un chemin Windows
-        [[ $VBOXMANAGE == *.exe ]] && command -v wslpath &>/dev/null && cible=$(wslpath -w "$sortie")
+        # (wslpath n'accepte qu'un chemin existant : on convertit le dossier, pas le futur fichier)
+        [[ $VBOXMANAGE == *.exe ]] && command -v wslpath &>/dev/null && cible="$(wslpath -w "$dossier")\\valtorine-$vm.ova"
         [[ -e $sortie ]] && { echo "$sortie existe déjà : le supprimer d'abord." >&2; exit 1; }
         echo "== $vm"
         vbox export "$vm" -o "$cible" --options manifest
@@ -113,6 +138,7 @@ exporter() {
 case ${1:-} in
     cloner)   shift; cloner "$@" ;;
     exporter) shift; exporter "$@" ;;
+    supprimer) shift; supprimer "$@" ;;
     discard)  shift; (( $# )) || set -- "${VMS[@]}"
               for vm in "$@"; do
                   allumee "$vm" && { echo "Éteindre d'abord « $vm »." >&2; exit 1; }

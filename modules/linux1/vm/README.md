@@ -79,10 +79,11 @@ ssh valtorine@192.168.56.20        # 3 ou 4 fois par VM : elles apparaîtront da
 
 Sur `srv`, en `valtorine` : `sudo -l -U support`, `ss -tlnp | grep 4444`, `systemctl list-timers sync-presta.timer`, puis jouer E1 à E4. Points à tester sur la 26.04 : `sudo-rs` (lecture de `sudoers.d`, `visudo -f`), `ssh.socket` (prise en compte d'un fichier de `sshd_config.d/`).
 
-Éteindre les trois VM, puis :
+Éteindre les VM, puis exporter **un fichier par VM** (`valtorine-gw.ova`, `valtorine-srv.ova`, `valtorine-client.ova`) :
 
 ```bash
-./creer-vms.sh exporter valtorine-linux1.ova
+./creer-vms.sh exporter /mnt/c/Users/<moi>/valtorine        # les trois (sous WSL : un dossier du disque Windows)
+./creer-vms.sh exporter /mnt/c/Users/<moi>/valtorine srv    # une seule, après une correction
 ```
 
-Copier l'`.ova` sur des clés USB : un téléchargement par le wifi de l'école à 20 en même temps ne passe pas.
+Copier les `.ova` sur des clés USB : un téléchargement par le wifi de l'école à 20 en même temps ne passe pas. Un fichier par VM reste sous la limite de 4 Go des clés en FAT32, et permet de ne distribuer `client` qu'au TP2.

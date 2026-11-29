@@ -112,6 +112,8 @@ journalctl --vacuum-time=1s >/dev/null 2>&1 || true
 for f in /var/log/auth.log /var/log/syslog /var/log/btmp; do [[ -f $f ]] && : > "$f"; done
 rm -f /var/log/cloud-init*.log /home/valtorine/.bash_history /root/.bash_history /home/valtorine/.lesshst
 [[ $ICI == /tmp/* ]] && rm -rf "$ICI"
+# Rend au poste la place libérée (paquets téléchargés…) : effectif si le disque a « discard » (creer-vms.sh)
+fstrim -av || true
 
 etape "Contrôle"
 sshd -T 2>/dev/null | grep -E '^passwordauthentication' || true

@@ -2,7 +2,8 @@
 # creer-vms.sh — côté poste du formateur : clone la VM de base en gw, srv, client, puis exporte l'.ova.
 #
 #     ./creer-vms.sh cloner <vm-de-base>      # crée gw, srv, client (clones intégraux, VM de base éteinte)
-#     ./creer-vms.sh exporter [fichier.ova]   # exporte gw + srv + client (défaut : valtorine-linux1.ova)
+#     ./creer-vms.sh exporter [dossier] [vm…]  # un .ova par VM : valtorine-gw.ova, valtorine-srv.ova…
+#     ./creer-vms.sh discard [vm…]            # disque en SSD + discard (fait par « cloner ») : fstrim rend la place
 #
 # Linux / macOS, ou Git Bash sous Windows. Variables facultatives :
 #   VBOXMANAGE  chemin de VBoxManage (détecté sinon)
@@ -30,13 +31,34 @@ if [[ -z ${VBOXMANAGE:-} ]]; then
         exit 1
     fi
 fi
+command -v "$VBOXMANAGE" &>/dev/null || [[ -x $VBOXMANAGE ]] || {
+    echo "VBOXMANAGE=« $VBOXMANAGE » : fichier introuvable ou non exécutable." >&2
+    echo "Sous WSL, le chemin commence par /mnt/c/ (pas /c/). Ou ne pas définir VBOXMANAGE : il est détecté seul." >&2
+    exit 1; }
 vbox() { "$VBOXMANAGE" "$@"; }
-existe() { vbox showvminfo "$1" &>/dev/null; }
+existe() { vbox list vms | tr -d '\r' | grep -qF -e "\"$1\" {" -e "{$1}"; }   # nom exact ou UUID
 allumee() { vbox list runningvms | tr -d '\r' | grep -q "^\"$1\""; }
+
+# Disque déclaré SSD + discard : chaque fstrim dans la VM rend la place libérée au poste (VDI seulement).
+activer_discard() {
+    local ligne ctl port dev disque
+    ligne=$(vbox showvminfo "$1" --machinereadable | tr -d '\r' | grep -iE '^"[^"]+-[0-9]+-[0-9]+"=".*\.vdi"$' | head -n1)
+    [[ -n $ligne ]] || { echo "  $1 : pas de disque VDI trouvé, discard non activé." >&2; return 0; }
+    disque=${ligne#*=\"}; disque=${disque%\"}
+    disque=$(printf '%s' "$disque" | sed 's/\\\\/\\/g')   # la sortie --machinereadable double les « \ »
+    ligne=${ligne%%=*}; ligne=${ligne//\"/}            # SATA-0-0
+    dev=${ligne##*-}; ligne=${ligne%-*}; port=${ligne##*-}; ctl=${ligne%-*}
+    vbox storageattach "$1" --storagectl "$ctl" --port "$port" --device "$dev" \
+        --type hdd --medium "$disque" --nonrotational on --discard on
+    echo "  $1 : discard activé sur $disque"
+}
 
 cloner() {
     local base=${1:?Usage : $0 cloner <vm-de-base>}
-    existe "$base" || { echo "VM « $base » introuvable." >&2; exit 1; }
+    existe "$base" || {
+        echo "VM « $base » introuvable. VM connues de VirtualBox :" >&2
+        vbox list vms | tr -d '\r' >&2
+        exit 1; }
     allumee "$base" && { echo "Éteindre d'abord « $base »." >&2; exit 1; }
 
     local hostonly=${HOSTONLY:-$(vbox list hostonlyifs | tr -d '\r' | sed -n 's/^Name: *//p' | head -n1)}
@@ -51,6 +73,7 @@ cloner() {
         vbox modifyvm "$vm" --groups "/valtorine" --memory 1024 --cpus 1 \
             --nic1 nat --nic2 hostonly --hostonlyadapter2 "$hostonly" \
             --cableconnected1 on --cableconnected2 on --nic3 none --nic4 none
+        activer_discard "$vm"
     done
     cat <<EOF
 
@@ -62,25 +85,37 @@ Puis : quelques « ssh valtorine@192.168.56.x » (pour « last »), éteindre, e
 EOF
 }
 
+# Un fichier par VM : valtorine-<vm>.ova (distribution séparée, < 4 Go pour les clés en FAT32).
 exporter() {
-    local sortie=${1:-valtorine-linux1.ova}
-    for vm in "${VMS[@]}"; do
+    local dossier=${1:-.}; shift || true
+    (( $# )) || set -- "${VMS[@]}"
+    mkdir -p "$dossier"
+    for vm in "$@"; do
         existe "$vm" || { echo "« $vm » manquante." >&2; exit 1; }
         allumee "$vm" && { echo "Éteindre d'abord « $vm »." >&2; exit 1; }
     done
-    local cible=$sortie
     if [[ $VBOXMANAGE == *.exe ]] && command -v wslpath &>/dev/null; then
-        # WSL : VBoxManage.exe est un programme Windows, il lui faut un chemin Windows
-        sortie=$(realpath -m "$sortie")
-        [[ $sortie == /mnt/* ]] || echo "Attention : écrire l'.ova dans le disque Linux de WSL est lent ; préférer /mnt/c/…" >&2
-        cible=$(wslpath -w "$sortie")
+        dossier=$(realpath -m "$dossier")
+        [[ $dossier == /mnt/* ]] || echo "Attention : écrire les .ova dans le disque Linux de WSL est lent ; préférer /mnt/c/…" >&2
     fi
-    vbox export "${VMS[@]}" -o "$cible" --options manifest
-    ls -lh "$sortie"
+    for vm in "$@"; do
+        local sortie="$dossier/valtorine-$vm.ova" cible
+        cible=$sortie
+        # WSL : VBoxManage.exe est un programme Windows, il lui faut un chemin Windows
+        [[ $VBOXMANAGE == *.exe ]] && command -v wslpath &>/dev/null && cible=$(wslpath -w "$sortie")
+        [[ -e $sortie ]] && { echo "$sortie existe déjà : le supprimer d'abord." >&2; exit 1; }
+        echo "== $vm"
+        vbox export "$vm" -o "$cible" --options manifest
+        ls -lh "$sortie"
+    done
 }
 
 case ${1:-} in
     cloner)   shift; cloner "$@" ;;
     exporter) shift; exporter "$@" ;;
-    *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    discard)  shift; (( $# )) || set -- "${VMS[@]}"
+              for vm in "$@"; do
+                  allumee "$vm" && { echo "Éteindre d'abord « $vm »." >&2; exit 1; }
+                  activer_discard "$vm"; done ;;
+    *) sed -n '2,/^set /p' "$0" | grep '^#' | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

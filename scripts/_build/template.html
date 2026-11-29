@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="$if(lang)$$lang$$else$fr$endif$">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$pagetitle$$if(module)$ — $module$$endif$</title>
+$if(highlighting-css)$
+<style>
+$highlighting-css$
+</style>
+$endif$
+$for(css)$
+<link rel="stylesheet" href="$css$">
+$endfor$
+<style>
+  /* Pied de page imprimé (Chrome ≥ 131 : boîtes de marge @page). La couverture n'en a pas. */
+  @page {
+    @bottom-left   { content: "$pagetitle$"; }
+    @bottom-center { content: "$if(client)$$client$$else$ELIDEN$endif$$if(annee)$ · $annee$$endif$"; }
+    @bottom-right  { content: counter(page) " / " counter(pages); }
+  }
+</style>
+</head>
+<body class="$for(classe)$$classe$ $endfor$">
+
+<header class="couverture">
+  <div class="couverture-logos">
+    $if(logo)$<img class="couverture-logo" src="$logo$" alt="ELIDEN — Conseil, services, formation">$endif$
+    $if(client-logo)$<span class="couverture-client-logo$if(client-logo-sans-cadre)$ sans-cadre$endif$"><img src="$client-logo$" alt="Logo $client$"></span>$endif$
+  </div>
+  <div class="couverture-centre">
+    $if(module)$<p class="couverture-module">$module$</p>$endif$
+    <h1 class="couverture-titre">$title$</h1>
+    $if(sous-titre)$<p class="couverture-type">$sous-titre$</p>$endif$
+  </div>
+  <div class="couverture-bas">
+    $if(client)$<p class="couverture-client">$client$</p>$endif$
+    <p class="couverture-infos">$if(annee)$<span>$annee$</span>$endif$$if(auteur)$<span>$for(auteur)$$auteur$$sep$, $endfor$</span>$endif$$if(date)$<span>$date$</span>$endif$</p>
+  </div>
+</header>
+
+$if(include-before)$
+<section class="avant-propos">
+$for(include-before)$
+$include-before$
+$endfor$
+</section>
+$endif$
+
+$if(toc)$
+<nav id="sommaire" class="sommaire" role="doc-toc">
+  <h2 class="sommaire-titre">Sommaire</h2>
+$table-of-contents$
+</nav>
+$endif$
+
+<main>
+$body$
+</main>
+
+</body>
+</html>

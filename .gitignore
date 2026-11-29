@@ -1,0 +1,33 @@
+# Rendus (HTML, PDF, PPTX) : reproductibles avec scripts/_build/
+dist/
+
+# Archives Office d'origine (sources de la migration, non versionnées)
+_old/
+
+# Fichiers temporaires de la chaîne de rendu
+__pycache__/
+*.pyc
+.*.etudiant.md
+
+# Images de VM : bien trop lourdes pour git
+*.ova
+*.ovf
+*.vdi
+*.vmdk
+*.iso
+
+# Fichiers de verrou Office (ouverture des fichiers de _old/)
+~$*
+.~lock.*#
+
+# Système et éditeurs
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.vscode/
+.idea/
+
+# Réglages locaux de Claude Code
+.claude/settings.local.json

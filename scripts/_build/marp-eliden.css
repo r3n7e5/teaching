@@ -1,0 +1,322 @@
+/* @theme eliden */
+/* Thème Marp ELIDEN — même charte que style.css (supports PDF).
+   Rendu : python scripts/_build/slides.py <deck.md> (embarque polices, logos, client et année).
+   Classes de diapo (<!-- _class: … -->) :
+     titre     couverture (fond bleu nuit, logos ELIDEN + client)
+     chapitre  intercalaire : ### 01 puis # Titre
+     image     image seule pleine diapo, légende en paragraphe
+     sombre    contenu sur fond bleu nuit
+   Les titres h2 de contenu sont en police mono : on garde l'esprit « commande shell » des titres. */
+
+@import 'default';
+
+@font-face { font-family: "Jost"; src: url("fonts/jost-latin.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Jost"; src: url("fonts/jost-latin-ext.woff2") format("woff2"); font-weight: 100 900;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "InterVar"; src: url("fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "InterVar"; src: url("fonts/inter-latin-ext.woff2") format("woff2"); font-weight: 100 900;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono-latin.woff2") format("woff2"); font-weight: 100 800; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono-latin-ext.woff2") format("woff2"); font-weight: 100 800;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF; }
+
+:root {
+  --nuit: #0c3542;
+  --nuit-moyen: #3d5f68;
+  --nuit-pale: #e7eef0;
+  --ambre: #f2a93b;
+  --ambre-fonce: #b0700e;
+  --ambre-pale: #fdf1dd;
+  --rouge: #c0392b;
+  --encre: #14232a;
+  --gris: #5f6f75;
+  --filet: #d6dfe1;
+  --ecru: #f3f5f2;
+  --font-titre: "Jost", "Futura", "Century Gothic", sans-serif;
+  --font-texte: "InterVar", "Segoe UI", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+}
+
+/* ---------- Diapo de contenu ---------- */
+
+section {
+  width: 1280px;
+  height: 720px;
+  box-sizing: border-box;
+  padding: 64px 80px 72px;
+  background: #fff;
+  color: var(--encre);
+  font: 400 27px/1.45 var(--font-texte);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+section > * { flex: none; }
+section > :first-child { margin-top: 0; }
+
+h1, h2, h3, h4 { color: var(--nuit); margin: 0 0 .5em; }
+h1 { font: 600 52px/1.1 var(--font-titre); }
+/* Titre de diapo : commande shell, invite ambre. */
+h2 {
+  font: 600 38px/1.2 var(--font-code);
+  letter-spacing: -.01em;
+  padding-bottom: 18px;
+  margin-bottom: 30px;
+  position: relative;
+}
+h2::before { content: "$ "; color: var(--ambre); }
+/* Rappel du symbole sous le titre : barre ambre + barre nuit. */
+h2::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 70px;
+  height: 11px;
+  background:
+    linear-gradient(var(--ambre), var(--ambre)) 0 0 / 100% 4px no-repeat,
+    linear-gradient(var(--nuit), var(--nuit)) 0 100% / 62% 4px no-repeat;
+}
+h3 { font: 600 30px/1.25 var(--font-titre); }
+
+p, li { margin: 0 0 .45em; }
+ul, ol { padding-left: 1.1em; margin: 0 0 .5em; }
+li > ul, li > ol { margin: .3em 0 .2em; font-size: .9em; }
+ul > li::marker { color: var(--ambre-fonce); }
+ol > li::marker { color: var(--nuit); font-weight: 700; }
+strong { color: var(--nuit); font-weight: 650; }
+a { color: var(--nuit-moyen); }
+
+code { font-family: var(--font-code); font-size: .88em; }
+:not(pre) > code { background: var(--nuit-pale); color: var(--nuit); padding: .05em .3em; border-radius: 4px; }
+pre {
+  margin: .3em 0 .6em;
+  padding: 18px 24px;
+  background: var(--nuit);
+  border-left: 8px solid var(--ambre);
+  border-radius: 0;
+  font-size: 22px;
+  line-height: 1.5;
+}
+pre code { background: none; color: var(--ecru); padding: 0; }
+/* Coloration (highlight.js de Marp) sur fond sombre */
+pre .hljs-keyword, pre .hljs-built_in { color: var(--ambre); }
+pre .hljs-string { color: #b7e0a5; }
+pre .hljs-comment { color: #8fa8ae; font-style: italic; }
+pre .hljs-number, pre .hljs-literal { color: #f6c4a0; }
+pre .hljs-variable, pre .hljs-attr, pre .hljs-params { color: #9fd3e6; }
+
+table { border-collapse: collapse; font-size: 22px; margin: .3em 0 .6em; }
+th { background: var(--nuit); color: var(--ecru); font-weight: 600; text-align: left; padding: 10px 16px; border: 0; }
+td { padding: 9px 16px; border: 0; border-bottom: 1px solid var(--filet); background: none; }
+tr:nth-child(2n) td { background: #f7f9f8; }
+
+blockquote {
+  margin: .4em 0;
+  padding: 14px 22px;
+  border-left: 8px solid var(--ambre);
+  background: var(--ambre-pale);
+  color: var(--encre);
+  font-style: italic;
+}
+blockquote::before, blockquote::after { content: none; }
+
+img { background: transparent; }
+figure figcaption, .legende { font-size: 16px; color: var(--gris); }
+
+/* Pied de page (texte « ELIDEN · client · année » injecté par slides.py) et pagination */
+section::before {
+  position: absolute;
+  left: 80px;
+  bottom: 26px;
+  font: 500 15px var(--font-texte);
+  color: var(--gris);
+  letter-spacing: .02em;
+}
+section::after {
+  right: 80px;
+  bottom: 22px;
+  padding: 0;
+  font: 600 16px var(--font-titre);
+  color: var(--nuit);
+}
+header, footer { font: 500 15px var(--font-texte); color: var(--gris); }
+header { left: 80px; top: 24px; }
+footer { display: none; } /* remplacé par le pied de page commun */
+
+/* ---------- Blocs HTML utilitaires (Marp lancé avec --html) ---------- */
+
+.colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+.colonnes.d-1-2 { grid-template-columns: 3fr 2fr; }
+.encadre, .attention, .astuce { padding: 16px 22px; margin: .4em 0 .6em; background: var(--nuit-pale); font-size: .92em; }
+.attention { background: #fbe9e7; border-left: 8px solid var(--rouge); }
+.astuce { background: var(--ambre-pale); border-left: 8px solid var(--ambre); }
+.petit { font-size: .82em; }
+.centre { text-align: center; }
+
+/* Pile de couches (ex. utilisateur → application → OS → matériel) */
+.pile { display: flex; flex-direction: column; align-items: stretch; gap: 0; font: 600 22px var(--font-titre); }
+.pile > div { padding: 14px 20px; text-align: center; color: var(--ecru); background: var(--nuit); }
+.pile > div + div { margin-top: 30px; position: relative; }
+.pile > div + div::before {
+  content: "";
+  position: absolute;
+  top: -24px;
+  left: 50%;
+  margin-left: -9px;
+  border: 9px solid transparent;
+  border-top: 12px solid var(--ambre);
+  border-bottom: 0;
+}
+.pile > div:nth-child(1) { background: var(--ambre); color: var(--nuit); }
+.pile > div:nth-child(2) { background: var(--nuit-moyen); }
+.pile > div:nth-child(3) { background: var(--nuit); }
+.pile > div:nth-child(4) { background: #061c24; }
+
+/* Schéma de topologie en zones : <div class="topo"> avec des <div class="z internet|fw|lan|dmz|admin"> */
+.topo {
+  display: grid;
+  grid-template-columns: 1fr 230px 1fr;
+  grid-template-areas: "internet internet internet" "lan fw dmz" "admin admin admin";
+  gap: 18px;
+  font-size: 21px;
+  line-height: 1.35;
+  text-align: center;
+}
+.topo .z { padding: 14px 18px; border: 2px solid var(--nuit); background: #fff; }
+.topo .z b { display: block; font: 600 22px var(--font-titre); color: var(--nuit); }
+.topo .z code { font-size: .85em; }
+.topo .internet { grid-area: internet; border-style: dashed; color: var(--gris); }
+.topo .fw { grid-area: fw; background: var(--nuit); color: var(--ecru); display: flex; flex-direction: column; justify-content: center; }
+.topo .fw b { color: var(--ambre); }
+.topo .lan { grid-area: lan; background: var(--nuit-pale); }
+.topo .dmz { grid-area: dmz; background: var(--ambre-pale); border-color: var(--ambre-fonce); }
+.topo .admin { grid-area: admin; background: var(--ecru); border-style: dotted; }
+
+/* Grandes cartes côte à côte (ex. les 4 garanties de l'admin) */
+.cartes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+.cartes > div { padding: 18px 20px; background: var(--nuit-pale); border-top: 6px solid var(--ambre); font-size: 21px; line-height: 1.35; }
+.cartes > div > strong:first-child { display: block; margin-bottom: 8px; font: 600 25px var(--font-titre); color: var(--nuit); }
+.cartes.trois { grid-template-columns: repeat(3, 1fr); }
+.cartes ul { margin: 0; padding-left: 1em; }
+.cartes li { margin: 0 0 .3em; }
+
+/* Échange avec une IA : <div class="chat"><div class="q">…</div><div class="r">…</div></div> */
+.chat { display: flex; flex-direction: column; gap: 16px; font-size: 24px; }
+.chat .q, .chat .r { padding: 14px 22px; max-width: 85%; }
+.chat .q { align-self: flex-end; background: var(--nuit-pale); border-right: 8px solid var(--nuit); }
+.chat .r { align-self: flex-start; background: var(--ambre-pale); border-left: 8px solid var(--ambre); }
+.chat .q::before, .chat .r::before { display: block; margin-bottom: 4px; font: 600 15px var(--font-titre); letter-spacing: .14em; text-transform: uppercase; }
+.chat .q::before { content: "Vous"; color: var(--nuit); }
+.chat .r::before { content: "Assistant IA"; color: var(--ambre-fonce); }
+.chat p { margin: 0; }
+
+/* Extrait de journal ou de sortie de commande, en police réduite */
+.log pre { font-size: 20px; line-height: 1.55; }
+
+/* Question posée à la salle */
+.question { margin-top: 18px; font: 600 30px/1.3 var(--font-titre); color: var(--nuit); }
+.question::before { content: "?  "; color: var(--ambre); }
+
+/* Message fort sur une diapo (class « sombre ») */
+.punch { font: 600 40px/1.3 var(--font-titre); color: var(--ecru); }
+section:has(.punch) { justify-content: center; padding-left: 120px; padding-right: 120px; }
+section.sombre .punch strong, .punch strong { color: var(--ambre); }
+
+/* Frise chronologique : liste « - **1994** : … » */
+section.frise ul { list-style: none; padding: 0; border-left: 4px solid var(--filet); margin-left: 10px; }
+section.frise li { position: relative; padding-left: 30px; margin-bottom: .35em; }
+section.frise li::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: .45em;
+  width: 16px;
+  height: 16px;
+  background: var(--ambre);
+}
+/* Date en colonne fixe, texte aligné en retrait (y compris quand il passe à la ligne). */
+section.frise li:has(> strong:first-child) { padding-left: calc(30px + 4.2em); }
+section.frise li > strong:first-child { position: absolute; left: 30px; font-family: var(--font-code); }
+
+/* ---------- Couverture ---------- */
+
+section.titre {
+  background: var(--nuit);
+  color: var(--ecru);
+  padding: 200px 80px 70px;
+  justify-content: flex-start;
+}
+/* Calque unique (Marp interdit de changer le content de ::after, réservé à la pagination) :
+   - texte « client · année » en bas, avec son filet ;
+   - logo ELIDEN (haut gauche) et logo client (haut droite), ajoutés en tête de liste par slides.py ;
+   - symbole en filigrane : les trois barres du E (bas droite). */
+section.titre::before {
+  content: "";
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 80px 40px;
+  font: 600 22px var(--font-titre);
+  color: var(--ecru);
+  background:
+    linear-gradient(rgba(243, 245, 242, .25), rgba(243, 245, 242, .25)) 80px 640px / 1120px 1px no-repeat,
+    linear-gradient(var(--ambre), var(--ambre)) 990px 350px / 330px 54px no-repeat,
+    linear-gradient(rgba(243, 245, 242, .07), rgba(243, 245, 242, .07)) 990px 436px / 238px 54px no-repeat,
+    linear-gradient(rgba(243, 245, 242, .07), rgba(243, 245, 242, .07)) 990px 522px / 148px 54px no-repeat;
+}
+section.titre h1 { color: var(--ecru); font-size: 68px; margin: 0; max-width: 820px; position: relative; z-index: 1; }
+section.titre h1::after { content: ""; display: block; width: 90px; height: 9px; margin-top: 30px; background: var(--ambre); }
+section.titre h3 {
+  margin: 0 0 18px;
+  color: var(--ambre);
+  font: 500 22px var(--font-titre);
+  letter-spacing: .3em;
+  text-transform: uppercase;
+}
+section.titre p { margin-top: 26px; font-size: 22px; color: #b3c1c2; position: relative; z-index: 1; }
+section.titre p strong { color: var(--ecru); }
+
+/* ---------- Intercalaire de chapitre ---------- */
+
+section.chapitre {
+  background: var(--nuit);
+  color: var(--ecru);
+  justify-content: center;
+  padding-left: 120px;
+}
+section.chapitre::after { color: var(--ambre); }
+section.chapitre::before { color: #8fa8ae; }
+section.chapitre h3 { margin: 0 0 4px; font: 500 120px/1 var(--font-titre); color: var(--ambre); }
+section.chapitre h1 { margin: 0; font-size: 72px; color: var(--ecru); }
+section.chapitre h1::after {
+  content: "";
+  display: block;
+  width: 110px;
+  height: 16px;
+  margin-top: 26px;
+  background:
+    linear-gradient(var(--ambre), var(--ambre)) 0 0 / 100% 6px no-repeat,
+    linear-gradient(var(--ecru), var(--ecru)) 0 100% / 62% 6px no-repeat;
+}
+
+/* ---------- Diapo sombre ---------- */
+
+section.sombre { background: var(--nuit); color: var(--ecru); }
+section.sombre h1, section.sombre h2, section.sombre h3, section.sombre strong { color: var(--ecru); }
+section.sombre h2::after {
+  background:
+    linear-gradient(var(--ambre), var(--ambre)) 0 0 / 100% 4px no-repeat,
+    linear-gradient(var(--ecru), var(--ecru)) 0 100% / 62% 4px no-repeat;
+}
+section.sombre::before { color: #8fa8ae; }
+section.sombre::after { color: var(--ambre); }
+section.sombre :not(pre) > code { background: rgba(243, 245, 242, .15); color: var(--ecru); }
+
+/* ---------- Image pleine diapo ---------- */
+
+section.image { padding: 30px 40px 64px; justify-content: center; align-items: center; text-align: center; }
+section.image h2 { position: absolute; left: 80px; top: 40px; }
+section.image p { margin: 0; }
+section.image img { max-width: 100%; max-height: 590px; }
+section.image p:has(img) + p { margin-top: 10px; font-size: 16px; color: var(--gris); }

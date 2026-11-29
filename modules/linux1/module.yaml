@@ -1,0 +1,7 @@
+# Métadonnées communes à tous les documents du module (surchargées par l'en-tête de chaque document).
+module: "Linux 1"
+client: "ESIEA"
+client-logo: "logo/Logo_ESIEA_2020.png"   # chemin depuis la racine du dépôt
+client-logo-sans-cadre: true               # le logo ESIEA est déjà un aplat bleu
+annee: "2026-2027"
+lang: fr-FR

@@ -123,4 +123,7 @@ echo
 echo "VM $ROLE prête. Après le redémarrage : ssh valtorine@192.168.56.${OCTET}"
 echo "Rappel : vous connecter 3 ou 4 fois en valtorine depuis le poste (sortie de « last »), puis éteindre."
 
-[[ -n ${PAS_DE_REBOOT:-} ]] || { sleep 3; systemctl reboot; }
+if [[ -z ${PAS_DE_REBOOT:-} ]]; then
+    read -r -t 120 -p "Entrée pour redémarrer (automatique dans 2 minutes)… " || true
+    echo; systemctl reboot
+fi

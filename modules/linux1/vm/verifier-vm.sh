@@ -69,7 +69,9 @@ m=$(methodes_ssh)
 if [[ $m == *password* ]]; then ok "sshd en service accepte le mot de passe ($m)"; else ko "sshd en service : méthodes « $m »"; fi
 
 titre "Nettoyage de la préparation"
-verif "aucun prepare-*.sh qui traîne (/tmp, /home, /root)" bash -c "test -z \"\$(find /tmp /home /root -name 'prepare-*.sh' 2>/dev/null)\""
+restes=$(find /tmp /home /root -name 'prepare-*.sh' 2>/dev/null)
+if [[ -z $restes ]]; then ok "aucun prepare-*.sh qui traîne (/tmp, /home, /root)"
+else ko "prepare-*.sh encore présents : $(echo $restes)"; fi
 verif "pas d'historique de valtorine"          bash -c "! grep -qs prepare /home/valtorine/.bash_history"
 verif "journal sans trace de prepare-*.sh"     bash -c "! journalctl -q --no-pager | grep -q 'prepare-\(vm\|srv\)'"
 if [[ $ROLE == srv ]]; then
@@ -95,7 +97,8 @@ if [[ $ROLE == srv ]]; then
         test "$(grep -c 'Failed password.*198.51.100.23' /var/log/presta/auth.log.1)" = 312
     verif "T4 connexion réussie de support le 19/10 à 03:12:44" \
         grep -q 'Oct 19 03:12:44 .*Accepted password for support from 198.51.100.23' /var/log/presta/auth.log.1
-    verif "T4 journal non lisible par valtorine (groupe adm)" sudo -u valtorine bash -c "! cat /var/log/presta/auth.log.1"
+    verif "T4 journal en 0640 root:adm" test "$(stat -c '%a %U:%G' /var/log/presta/auth.log.1)" = "640 root:adm"
+    id -nG valtorine | grep -qw adm && info "valtorine est dans le groupe adm (défaut Ubuntu) : il lit les journaux sans sudo"
     verif "T5 clé du prestataire chez root"    grep -q presta@infogerance-express /root/.ssh/authorized_keys
     verif "T6 sync-presta.timer actif"         systemctl is-active -q sync-presta.timer
     verif "T7 presta-debug actif"              systemctl is-active -q presta-debug.service

@@ -1,0 +1,55 @@
+Return-Path: <bounce-7731@va1torine-rh.example>
+Delivered-To: m.durand@valtorine.example
+Received: from mx1.messagerie-pro.example (mx1.messagerie-pro.example [198.51.100.25])
+	by store3.messagerie-pro.example with LMTP
+	id 8KqvB3Lk52b4TQAA; Mon, 07 Dec 2026 08:14:09 +0100
+Authentication-Results: mx1.messagerie-pro.example;
+	spf=pass (mx1.messagerie-pro.example: domain of bounce-7731@va1torine-rh.example designates 203.0.113.66 as permitted sender) smtp.mailfrom=bounce-7731@va1torine-rh.example;
+	dkim=none;
+	dmarc=fail (p=NONE sp=NONE dis=NONE) header.from=valtorine.example
+Received: from srv-mail.va1torine-rh.example (unknown [203.0.113.66])
+	by mx1.messagerie-pro.example (Postfix) with ESMTPS id 4R7XyQ1kLmz9tQ
+	for <m.durand@valtorine.example>; Mon, 07 Dec 2026 08:14:07 +0100 (CET)
+Received: from [192.168.1.23] (helo=PC-COMPTA)
+	by mail.valtorine.example with esmtpa (Exim 4.94)
+	id 1t2xYz-0001aB-Qe; Mon, 07 Dec 2026 07:13:58 +0000
+From: "Valtorine - Service RH" <rh@valtorine.example>
+Reply-To: "Service Paie" <service.paie.valtorine@courriel-gratuit.example>
+To: m.durand@valtorine.example
+Subject: =?UTF-8?Q?URGENT_:_mise_=C3=A0_jour_de_vos_coordonn=C3=A9es_bancaires?=
+Date: Mon, 07 Dec 2026 08:13:58 +0100
+Message-ID: <20261207081358.4471@srv-mail.va1torine-rh.example>
+MIME-Version: 1.0
+X-Mailer: PHPMailer 6.1.4
+Content-Type: multipart/alternative; boundary="----=_Part_8841_2026"
+
+------=_Part_8841_2026
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Bonjour,
+
+Suite à la migration de notre logiciel de paie, tous les salariés doivent
+confirmer leurs coordonnées bancaires avant le mercredi 9 décembre à 12h00.
+Sans confirmation, le virement de votre salaire de décembre sera suspendu.
+
+Confirmer mes coordonnées : https://www.valtorine.example/paie/confirmation
+
+Cordialement,
+Le service des ressources humaines
+Valtorine
+
+------=_Part_8841_2026
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+<html><body style="font-family: Arial, sans-serif">
+<p>Bonjour,</p>
+<p>Suite à la migration de notre logiciel de paie, tous les salariés doivent
+confirmer leurs coordonnées bancaires <b>avant le mercredi 9 décembre à 12h00</b>.
+Sans confirmation, le virement de votre salaire de décembre sera <b>suspendu</b>.</p>
+<p><a href="http://valtorine-paie.example.net/login.php?id=m.durand">https://www.valtorine.example/paie/confirmation</a></p>
+<p>Cordialement,<br>Le service des ressources humaines<br>Valtorine</p>
+</body></html>
+
+------=_Part_8841_2026--

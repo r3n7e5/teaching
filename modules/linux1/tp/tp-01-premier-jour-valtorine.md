@@ -1,6 +1,7 @@
 ---
 title: "TP 1 — Premier jour chez Valtorine"
 sous-titre: "Travaux pratiques"
+version: "1.1"
 numerotation: false
 ---
 
@@ -171,6 +172,8 @@ Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub | ssh alice@192.168.56.10 "umas
 
 Vérifiez que `ssh alice@192.168.56.10` ne demande plus de mot de passe (seulement la phrase de passe de la clé).
 
+❓ À l'étape E4, l'attaquant a fini par entrer. Contre quelle attaque l'authentification par clé vous protège-t-elle ? Et contre quoi ne vous protège-t-elle **pas** ?
+
 ## 2.2 Durcir le serveur SSH
 
 Sur `gw` et `srv`, créez `/etc/ssh/sshd_config.d/10-durcissement.conf` qui :
@@ -192,7 +195,7 @@ Depuis votre poste, prouvez que le mot de passe est refusé :
 ssh -o PubkeyAuthentication=no alice@192.168.56.10
 ```
 
-❓ Pourquoi le fichier commence-t-il par `10-` ? Regardez les autres fichiers de `sshd_config.d/` et la règle « la première valeur lue l'emporte ».
+❓ Pourquoi le fichier commence-t-il par `10-` ? Les fichiers de `sshd_config.d/` sont lus par ordre alphabétique, et pour chaque option **la première valeur lue l'emporte**. L'installateur d'Ubuntu dépose souvent un fichier `50-cloud-init.conf` contenant `PasswordAuthentication yes`. Créez ce fichier, prédisez quelle valeur sera appliquée, vérifiez avec `sudo sshd -T`, puis supprimez-le.
 
 ❓ Quelle est la différence entre `reload` et `restart` ? Pourquoi `reload` ici ?
 
@@ -452,6 +455,12 @@ N'ouvrez un indice qu'après 10 minutes de recherche, et toujours dans l'ordre. 
 1. Isolez d'abord les lignes d'échec avec `grep`, puis la colonne qui contient l'adresse IP.
 2. `awk '{print $(NF-3)}'` affiche le 4e champ en partant de la fin de la ligne. Enchaînez ensuite `sort`, `uniq -c` et `sort -rn`.
 3. `sudo grep 'Failed password' /var/log/presta/auth.log.1 | awk '{print $(NF-3)}' | sort | uniq -c | sort -rn | head -3`, puis `sudo grep Accepted /var/log/presta/auth.log.1 | grep <adresse>`.
+
+## 1.4 · Créer les comptes
+
+1. `adduser` est interactif : il crée le répertoire personnel et demande un mot de passe. `useradd` est la commande de bas niveau : sans option, ni l'un ni l'autre.
+2. `alice` a besoin d'un **mot de passe**, même si SSH passera par clé : pour `ssh-copy-id` (2.1) et pour `sudo`, qui le lui demandera. Ajouter un compte à un groupe : `usermod -aG`.
+3. `sudo passwd alice`. Et **jamais `usermod -G` sans `-a`** : `-G` seul remplace tous les groupes secondaires. Appliqué à `valtorine`, il lui retire `sudo` : vous perdez votre accès administrateur.
 
 ## 2.5 · Les clés du prestataire
 

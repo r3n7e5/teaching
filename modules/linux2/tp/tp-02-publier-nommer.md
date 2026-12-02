@@ -1,0 +1,452 @@
+---
+title: "TP 2 — Publier et nommer"
+sous-titre: "Travaux pratiques"
+numerotation: false
+---
+
+::: objectifs
+- Publier des applications derrière un reverse proxy nginx, et fermer l'accès direct au serveur d'application.
+- Tenir la zone DNS interne de l'entreprise, sans en faire un résolveur ouvert.
+- Faire envoyer les alertes des serveurs par mail.
+- Lire la sécurité du mail : SPF, DKIM, DMARC, et l'analyse d'un mail de phishing.
+- Lancer et construire des conteneurs, en comprenant ce qu'ils changent pour la sécurité.
+:::
+
+::: prerequis
+TP1 terminé (jalons J1 à J3) : `app` sert `www` et `intranet` en HTTPS. Linux 1 : filtrage nftables. La VM `proxy` importée dans VirtualBox.
+:::
+
+# Contexte
+
+Les services de Valtorine tournent, mais tout le monde parle directement au serveur d'application : la moindre faille d'Apache ou de WordPress est exposée, et chaque nouveau service ajoute un port ouvert sur `app`. Les noms ne marchent que grâce au fichier `hosts` de votre poste, et quand la sauvegarde de cette nuit échouera, personne ne le saura.
+
+Votre mission dans ce TP : **mettre un frontal devant `app`, donner des noms aux machines, faire remonter les alertes**, puis découvrir les conteneurs, qui serviront au TP3.
+
+| Machine | Rôle | Adresse (réseau host-only) |
+|---|---|---|
+| votre poste | poste d'administration | `192.168.56.1` |
+| `proxy` | frontal : reverse proxy nginx ; messagerie simulée | `192.168.56.40` |
+| `app` | serveur d'application : web, base, SFTP, DNS, conteneurs | `192.168.56.50` |
+
+`proxy` est livrée comme `app` au TP1 : votre compte `alice`, membre de `admins`, mot de passe donné en séance.
+
+::: attention
+Vous allez filtrer `app` avec nftables : **gardez une session SSH ouverte**, et la console VirtualBox à portée de main.
+:::
+
+::: info
+**IA** : mêmes règles qu'au TP1. Les configurations nginx, bind9 et Postfix produites par une IA sont souvent fausses de façon subtile (directives obsolètes, options inventées) : **testez toujours** (`nginx -t`, `named-checkconf`, `postfix check`).
+:::
+
+# Phase 1 — Le reverse proxy [1h30]{.points}
+
+## 1.1 Remise en route
+
+Sur `proxy`, comme pour `app` au TP1 : votre clé, une entrée `Host proxy` dans `~/.ssh/config`, `10-durcissement.conf`, preuve que le mot de passe est refusé.
+
+## 1.2 Le schéma cible
+
+```text
+            HTTPS                         HTTPS
+ poste  ───────────────▶  proxy  ───────────────▶  app
+                         nginx :443               Apache :443
+                         (seul exposé)            (n'accepte que proxy)
+```
+
+Dans le fichier `hosts` de votre poste, faites pointer `www` et `intranet` vers **`proxy`** (`192.168.56.40`).
+
+❓ Avant de commencer, citez trois choses qu'un reverse proxy apporte, en sécurité ou en exploitation, par rapport à un serveur d'application exposé directement.
+
+## 1.3 Le certificat du frontal
+
+`proxy` présente désormais les sites aux navigateurs : il lui faut son certificat. Cette fois, **la clé privée ne quitte pas la machine qui l'utilise** :
+
+1. sur `proxy`, générez la clé et une demande de certificat (CSR) pour les deux noms ;
+2. copiez **seulement la demande** sur `app`, signez-la avec la CA de Valtorine, rapportez le certificat sur `proxy` ;
+3. installez la CA de Valtorine dans le magasin de confiance de `proxy` (`update-ca-certificates`, comme au TP1).
+
+❓ Au TP1, la clé de `app` a été générée au même endroit que la CA. Pourquoi la méthode de cette phase est-elle la bonne ?
+
+## 1.4 nginx
+
+Installez `nginx` sur `proxy`. Dans `/etc/nginx/sites-available/valtorine` :
+
+- un serveur sur le port **80** qui redirige tout vers `https://` ;
+- un serveur sur le port **443** pour chacun des deux noms, avec le certificat de `proxy`, qui transmet les requêtes à `https://192.168.56.50` ;
+- nginx **vérifie le certificat d'`app`** avec la CA de Valtorine (`proxy_ssl_verify`, `proxy_ssl_trusted_certificate`, `proxy_ssl_server_name`, `proxy_ssl_name`) ;
+- il transmet le nom demandé et l'adresse du vrai client (`proxy_set_header` : `Host`, `X-Forwarded-For`, `X-Forwarded-Proto`) ;
+- un serveur **par défaut** qui ferme la connexion pour tout nom inconnu (code `444`) ;
+- la version de nginx n'est plus affichée (`server_tokens`).
+
+Retirez le site `default` livré par le paquet, puis :
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+curl -I https://www.valtorine.internal        # depuis votre poste
+```
+
+❓ Si nginx ne transmettait pas l'en-tête `Host`, que recevrait Apache, et quel site servirait-il ?
+
+❓ nginx pourrait parler à `app` en HTTP, plus simplement. Que perdrait-on ? Dans quels cas une entreprise l'accepte-t-elle ?
+
+## 1.5 La vraie adresse du client
+
+Ouvrez le journal d'accès de l'intranet sur `app`.
+
+❓ Quelle adresse IP apparaît pour vos requêtes ? Pourquoi est-ce un problème, par exemple pour fail2ban ou pour une enquête ?
+
+Activez le module Apache `remoteip` pour qu'Apache prenne l'adresse du client dans `X-Forwarded-For`, **seulement** quand la requête vient de `proxy` (`RemoteIPHeader`, `RemoteIPTrustedProxy`). Vérifiez que le journal montre maintenant `192.168.56.1`.
+
+❓ Pourquoi limiter la confiance à l'adresse de `proxy` ? Que ferait un attaquant qui envoie lui-même un en-tête `X-Forwarded-For: 10.0.0.1` ?
+
+## 1.6 Fermer l'accès direct
+
+Sur `app`, écrivez un jeu de règles **nftables** (`/etc/nftables.conf`, comme dans Linux 1) :
+
+- politique par défaut : **tout refuser** en entrée, refus journalisés ;
+- autorisés : boucle locale, connexions établies, ICMP ;
+- **SSH** (et donc SFTP) depuis le réseau host-only ;
+- **HTTP et HTTPS depuis `proxy` seulement**.
+
+```bash
+# par proxy : doit répondre
+curl -I https://www.valtorine.internal
+# directement sur app : doit échouer
+curl -kI --resolve www.valtorine.internal:443:192.168.56.50 https://www.valtorine.internal
+```
+
+Arrêtez Apache sur `app` et rechargez la page dans votre navigateur. Relancez-le.
+
+❓ Quel code HTTP renvoie nginx quand `app` ne répond plus ? Ajoutez-le à votre tableau du TP1.
+
+❓ phpMyAdmin (tunnel SSH vers `127.0.0.1:8081`) et le dépôt SFTP de Transalp fonctionnent-ils toujours ? Pourquoi ?
+
+::: encadre
+**Jalon J4 · Reverse proxy** — à valider avec le formateur
+
+- `www` et `intranet` s'ouvrent sans alerte, servis par `proxy` ; `http://` redirige vers `https://` ;
+- nginx vérifie le certificat d'`app` ; un nom inconnu n'obtient aucune réponse ;
+- un accès web direct à `app` depuis le poste échoue ; SSH vers `app` fonctionne toujours ;
+- les journaux d'Apache montrent l'adresse du poste, pas celle de `proxy`.
+:::
+
+::: astuce
+**Pour aller plus loin** : limitez le nombre de tentatives sur `wp-login.php` avec `limit_req` ; ajoutez les en-têtes de sécurité (`X-Content-Type-Options`, `Content-Security-Policy`…) et vérifiez-les ; mettez en cache les images. Côté Ansible : `proxy` devient votre poste de contrôle ; écrivez un inventaire avec `app` et `proxy`, et lancez `ansible all -m ping`.
+:::
+
+# Phase 2 — Le DNS interne [1h30]{.points}
+
+Fini le fichier `hosts` : `app` devient le **serveur DNS** de Valtorine, avec bind9.
+
+## 2.1 Deux métiers
+
+❓ Quelle différence entre un serveur DNS **faisant autorité** et un **résolveur** ? Lequel interrogez-vous en tapant une adresse dans votre navigateur ? Observez une résolution complète :
+
+```bash
+dig +trace www.esiea.fr
+```
+
+## 2.2 bind9 en résolveur, pour le réseau interne seulement
+
+Installez `bind9` et `bind9-dnsutils` sur `app`. Dans `/etc/bind/named.conf.options` :
+
+- une `acl` « interne » : la boucle locale et `192.168.56.0/24` ;
+- la récursion et les requêtes autorisées **pour cette acl seulement** ;
+- les requêtes que `app` ne sait pas résoudre sont transmises (`forwarders`) au DNS de la carte NAT de VirtualBox, `10.0.2.3` ;
+- aucun transfert de zone (`allow-transfer`) ;
+- la version de bind cachée (`version`).
+
+Ouvrez le port 53 (UDP **et** TCP) au réseau host-only dans le nftables d'`app`.
+
+```bash
+sudo named-checkconf
+sudo systemctl restart named
+dig @192.168.56.50 www.esiea.fr
+```
+
+❓ Un résolveur ouvert à tout Internet sert d'arme dans les attaques par **amplification**. Expliquez le principe. Quelle ligne de votre configuration l'empêche ?
+
+❓ Pourquoi le DNS a-t-il besoin de TCP, et pas seulement d'UDP ?
+
+## 2.3 La zone `valtorine.internal`
+
+Déclarez la zone dans `/etc/bind/named.conf.local` et écrivez son fichier `/etc/bind/zones/db.valtorine.internal` :
+
+- un enregistrement **SOA** et un **NS** (`ns.valtorine.internal`) ;
+- des enregistrements **A** pour `ns`, `app` et `proxy` ;
+- `www` et `intranet` pointent vers `proxy` (A ou CNAME : à vous de choisir, et de justifier).
+
+Puis la **zone inverse** `56.168.192.in-addr.arpa`, avec les **PTR** de `app` et `proxy`.
+
+```bash
+sudo named-checkzone valtorine.internal /etc/bind/zones/db.valtorine.internal
+sudo rndc reload
+dig @192.168.56.50 intranet.valtorine.internal
+dig @192.168.56.50 -x 192.168.56.40
+```
+
+❓ À quoi sert le numéro de série du SOA ? Que se passe-t-il si vous modifiez la zone sans l'augmenter ? Quelle convention d'écriture permet de ne jamais se tromper ?
+
+❓ `dig axfr valtorine.internal @192.168.56.50` : que renvoie-t-il ? Qu'obtiendrait un attaquant si le transfert de zone était ouvert ?
+
+## 2.4 Les serveurs utilisent le DNS
+
+Configurez `proxy` (et `app` elle-même) pour résoudre par `192.168.56.50`, avec `valtorine.internal` comme domaine de recherche : dans le fichier netplan de la carte host-only (`/etc/netplan/`), puis `sudo netplan apply`.
+
+```bash
+resolvectl status enp0s8
+ping -c1 app                # le domaine de recherche complète le nom
+```
+
+Remplacez l'adresse IP d'`app` par son nom (`app.valtorine.internal`) dans la configuration de nginx.
+
+❓ Le poste garde son fichier `hosts`. Dans une vraie entreprise, comment les postes apprennent-ils l'adresse du DNS interne ?
+
+::: astuce
+**Pour aller plus loin** : installez un **second serveur DNS**, secondaire, sur `proxy`, qui reçoit la zone par transfert (autorisé à lui seul, et signé par une clé TSIG). Signez la zone avec **DNSSEC** (`dnssec-policy default;`) et observez les enregistrements `RRSIG`. Côté Ansible : générez le fichier de zone à partir d'un template Jinja2 et d'une liste de machines.
+:::
+
+# Phase 3 — Le mail [1h30]{.points}
+
+Comme la plupart des PME, Valtorine n'héberge pas ses boîtes aux lettres : elles sont chez un fournisseur. Ce fournisseur est simulé sur `proxy` par **Mailpit**, déjà installé : il accepte les mails en SMTP sur le port **1025** et les affiche dans une interface web sur `127.0.0.1:8025`.
+
+```bash
+ssh -N -L 8025:127.0.0.1:8025 proxy     # puis http://localhost:8025 sur le poste
+```
+
+## 3.1 Le domaine reçoit du mail
+
+Dans la zone `valtorine.internal`, ajoutez `mail` (vers `proxy`) et l'enregistrement **MX** du domaine.
+
+```bash
+dig @192.168.56.50 MX valtorine.internal
+```
+
+## 3.2 Les serveurs envoient leurs alertes
+
+Sur `app`, installez **Postfix** en **satellite** : il n'accepte rien du réseau et relaie tout vers le serveur de mail de Valtorine.
+
+- à l'installation, choisissez *Satellite system* ; relais : `[mail.valtorine.internal]:1025` ;
+- vérifiez dans `/etc/postfix/main.cf` qu'il n'écoute qu'en local (`inet_interfaces`) et qu'il ne se croit destinataire d'aucun domaine (`mydestination`) ;
+- les mails adressés à `root` partent vers `admins@valtorine.internal` (table `virtual_alias_maps`).
+
+```bash
+sudo apt install mailutils
+echo "Premier mail de app" | mail -s "Test depuis app" root
+mailq                                    # file d'attente
+sudo journalctl -u postfix@- -n 20       # le relais a-t-il accepté ?
+```
+
+❓ Le mail est-il arrivé dans Mailpit ? Pour quel destinataire ? Qu'indique l'en-tête `Received` ?
+
+❓ Pourquoi `inet_interfaces = loopback-only` ? Qu'est-ce qu'un **relais ouvert**, et qu'en font les spammeurs ?
+
+## 3.3 Une alerte quand la sauvegarde échoue
+
+Écrivez une unité générique `alerte-mail@.service`, qui envoie par mail à `admins@valtorine.internal` l'état (`systemctl status --full`) de l'unité dont le nom lui est passé en paramètre (`%i`). Ajoutez dans `sauvegarde-intranet.service` du TP1 :
+
+```ini
+[Unit]
+OnFailure=alerte-mail@%n.service
+```
+
+Provoquez un échec de la sauvegarde (par exemple en retirant le droit d'exécution du script), lancez-la, vérifiez que l'alerte arrive, puis réparez.
+
+Faites aussi envoyer à `admins@valtorine.internal` les rapports des mises à jour automatiques (`Unattended-Upgrade::Mail` dans `/etc/apt/apt.conf.d/50unattended-upgrades`).
+
+❓ Une alerte qui arrive chaque nuit pour rien finit par ne plus être lue. Que faut-il envoyer, et à qui ?
+
+## 3.4 Le mail sur Internet : qui a le droit d'envoyer ?
+
+SMTP ne vérifie pas l'expéditeur : n'importe quel serveur peut envoyer un mail « de » `impots.gouv.fr`. Trois mécanismes publiés **dans le DNS** permettent au destinataire de vérifier :
+
+| Mécanisme | Enregistrement | Il répond à… |
+|---|---|---|
+| SPF | `TXT` du domaine, `v=spf1 …` | quels serveurs ont le droit d'envoyer pour ce domaine ? |
+| DKIM | `TXT` de `<sélecteur>._domainkey.<domaine>` | le mail a-t-il été signé par le domaine, et n'a-t-il pas été modifié ? |
+| DMARC | `TXT` de `_dmarc.<domaine>` | que faire si SPF et DKIM échouent, ou ne correspondent pas au domaine affiché ? |
+
+Pour trois domaines, `impots.gouv.fr`, `esiea.fr` et un domaine de votre choix (votre banque, un site marchand), relevez avec `dig` :
+
+```bash
+dig +short MX impots.gouv.fr
+dig +short TXT impots.gouv.fr | grep spf
+dig +short TXT _dmarc.impots.gouv.fr
+```
+
+❓ Pour chaque domaine : la politique SPF se termine-t-elle par `-all` ou `~all` ? Quelle est la politique DMARC (`p=none`, `quarantine` ou `reject`) ? Lequel des trois est le mieux protégé contre l'usurpation ?
+
+❓ Pour DKIM, il faut connaître le **sélecteur**. Ouvrez la source d'un mail reçu dans votre propre messagerie, trouvez l'en-tête `DKIM-Signature`, et relevez le domaine (`d=`) et le sélecteur (`s=`). Interrogez ensuite la clé publique correspondante.
+
+## 3.5 Analyser un mail suspect
+
+Sur Internet, les adresses des salariés sont en `@valtorine.example`, le domaine public de Valtorine. L'un d'eux a reçu le mail fourni avec le TP (`mail-suspect.eml`). Ouvrez-le **dans un éditeur de texte**, pas dans un logiciel de messagerie.
+
+❓ **M1** · Quel est le **vrai** serveur d'origine (adresse IP) ? Lisez les en-têtes `Received` dans le bon sens.
+
+❓ **M2** · Quel domaine apparaît dans le `From` affiché, et quel domaine dans le `Return-Path` ? Lequel SPF a-t-il vérifié ?
+
+❓ **M3** · SPF est `pass`, et pourtant DMARC est `fail`. Expliquez cette contradiction apparente : c'est la notion d'**alignement**.
+
+❓ **M4** · Relevez au moins trois autres indices de phishing dans les en-têtes et dans le corps du mail.
+
+❓ **M5** · La politique DMARC de `valtorine.example` est `p=none`. Qu'aurait changé `p=reject` pour ce mail ? Pourquoi une entreprise commence-t-elle quand même par `p=none` ?
+
+## 3.6 La politique mail de Valtorine
+
+Dans votre zone `valtorine.internal`, publiez :
+
+- un **SPF** qui n'autorise que `mail.valtorine.internal`, et refuse tout le reste ;
+- un **DMARC** en `p=reject`, avec les rapports agrégés envoyés à `dmarc@valtorine.internal`.
+
+Vérifiez avec `dig @192.168.56.50 TXT …`.
+
+::: encadre
+**Jalon J5 · DNS et mail** — à valider avec le formateur
+
+- `app` résout `valtorine.internal` (zone directe et inverse) et Internet pour le réseau interne ; la version de bind est masquée ; le transfert de zone est refusé ;
+- `proxy` résout par `app` ; nginx désigne `app` par son nom ;
+- un mail envoyé à `root` sur `app` arrive dans Mailpit, adressé à `admins@valtorine.internal` ; un échec de la sauvegarde déclenche une alerte ;
+- le MX, le SPF et le DMARC de `valtorine.internal` sont publiés ;
+- les réponses M1 à M5 sont dans votre journal.
+:::
+
+::: astuce
+**Pour aller plus loin** : signez les mails sortants d'`app` avec **DKIM** (OpenDKIM branché sur Postfix), publiez la clé dans la zone, et retrouvez l'en-tête `DKIM-Signature` dans Mailpit. Côté Ansible : le module `community.general.mail` envoie un mail à la fin d'un playbook.
+:::
+
+# Phase 4 — Premiers conteneurs [1h30]{.points}
+
+## 4.1 Installer Docker
+
+Sur `app` :
+
+```bash
+sudo apt install docker.io docker-compose-v2
+sudo docker run hello-world
+```
+
+Beaucoup de tutoriels ajoutent l'utilisateur au groupe `docker` pour ne plus taper `sudo`. Avant de le faire, lisez ceci :
+
+```bash
+sudo docker run --rm -v /:/hote alpine cat /hote/etc/shadow
+```
+
+❓ Que montre cette commande ? Qu'en concluez-vous sur le groupe `docker` ? Vous continuerez donc avec `sudo`.
+
+## 4.2 Un conteneur, ce n'est pas une VM
+
+```bash
+sudo docker run -it --rm alpine sh
+#   dans le conteneur :
+cat /etc/os-release; uname -r; ps; ip -br address; exit
+```
+
+❓ Quelle distribution, quel noyau ? Comparez avec `app`. Qu'est-ce que le conteneur partage avec l'hôte, et qu'est-ce qui lui est propre ?
+
+Lancez maintenant un serveur Apache en conteneur, en arrière-plan :
+
+```bash
+sudo docker run -d --name essai -p 8080:80 httpd:2.4
+sudo docker ps
+curl -I http://127.0.0.1:8080
+sudo docker logs essai
+sudo docker exec -it essai sh
+```
+
+## 4.3 La surprise du pare-feu
+
+Depuis **votre poste**, ouvrez `http://192.168.56.50:8080`.
+
+❓ La page s'affiche, alors que votre nftables refuse tout ce qui n'est pas prévu. Regardez `sudo nft list ruleset` : qu'a ajouté Docker ? Pourquoi votre chaîne `input` n'a-t-elle jamais vu ces paquets ?
+
+Supprimez ce conteneur et relancez-le en ne publiant le port **que sur `127.0.0.1`**. Vérifiez depuis le poste que la page ne s'affiche plus, et depuis `app` qu'elle répond toujours.
+
+::: attention
+Si votre `/etc/nftables.conf` commence par `flush ruleset`, **redémarrer nftables efface aussi les règles de Docker** : les conteneurs perdent le réseau. Redémarrez Docker après nftables (`sudo systemctl restart docker`), et cherchez comment ne vider que **votre** table.
+:::
+
+## 4.4 Construire son image
+
+Valtorine veut une petite page « **état des livraisons** » écrite en PHP. Dans `~/livraisons/`, créez `index.php` :
+
+```php
+<?php
+$message = getenv('MESSAGE') ?: 'Aucune information';
+echo "<h1>Livraisons Transalp</h1>";
+echo "<p>" . htmlspecialchars($message) . "</p>";
+echo "<p>Servi par le conteneur " . gethostname() . "</p>";
+```
+
+Écrivez un `Dockerfile` qui :
+
+- part de l'image officielle `php` en variante `apache`, avec une **version précise** (pas `latest`) ;
+- copie `index.php` dans la racine du site de l'image ;
+- déclare le port exposé.
+
+Construisez l'image sous le nom `valtorine/livraisons:1.0`, puis lancez-la avec une politique de redémarrage, un message passé par variable d'environnement, et le port publié sur `127.0.0.1:8081`… qui est déjà pris : choisissez-en un autre.
+
+```bash
+sudo docker build -t valtorine/livraisons:1.0 ~/livraisons
+sudo docker images
+sudo docker history valtorine/livraisons:1.0
+```
+
+❓ Pourquoi ne jamais utiliser `latest` en production ?
+
+❓ Modifiez `index.php` et reconstruisez : quelles étapes du `build` sont refaites, lesquelles viennent du cache ? Pourquoi place-t-on le `COPY` du code **après** l'installation des paquets ?
+
+❓ Redémarrez `app` : le conteneur est-il revenu ? Quelle option en est responsable ?
+
+::: encadre
+**Jalon J6 · Docker** — à valider avec le formateur — **état de référence avant Noël**
+
+- `alice` n'est pas dans le groupe `docker` ;
+- l'image `valtorine/livraisons:1.0` est construite depuis votre `Dockerfile`, sur une image de base de version fixée ;
+- le conteneur tourne, redémarre avec la machine, et n'est publié que sur `127.0.0.1` ;
+- votre `nftables` et Docker cohabitent après un redémarrage d'`app`.
+:::
+
+::: astuce
+**Pour aller plus loin** : faites tourner le conteneur **sans être root** (directive `USER`, port non privilégié) et en lecture seule (`--read-only`). Analysez votre image avec **Trivy** : combien de vulnérabilités connues contient l'image de base ? Comparez avec une variante `alpine` ou une image distroless. Côté Ansible : le module `community.docker.docker_container`.
+:::
+
+# Annexe — Indices {.saut-page}
+
+N'ouvrez un indice qu'après 10 minutes de recherche, et toujours dans l'ordre.
+
+## 1.4 · nginx vers app en HTTPS
+
+1. `proxy_pass https://192.168.56.50;` : nginx ouvre une connexion TLS vers `app`. Pour vérifier le certificat, il doit connaître la CA **et** savoir quel nom attendre.
+2. `proxy_ssl_name $host;` attend le nom demandé par le client ; `proxy_ssl_server_name on;` l'envoie en SNI à Apache.
+3. `proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;` (le magasin du système, qui contient la CA de Valtorine après `update-ca-certificates`) et `proxy_ssl_verify on;`.
+
+## 1.6 · Le nftables d'app
+
+1. Reprenez la structure de Linux 1 : une table `inet`, une chaîne `input` avec `policy drop`.
+2. `ct state established,related accept`, `iif lo accept`, puis `ip saddr 192.168.56.0/24 tcp dport 22 accept` et `ip saddr 192.168.56.40 tcp dport { 80, 443 } accept`.
+3. `sudo nft -c -f /etc/nftables.conf` vérifie sans appliquer ; `sudo systemctl enable --now nftables`.
+
+## 2.3 · Le fichier de zone
+
+1. Partez de `/etc/bind/db.local`, qui a déjà la bonne structure.
+2. Chaque nom sans point final est complété par l'origine de la zone ; avec un point final, il est complet. `ns.valtorine.internal.` (avec le point) et `ns` désignent le même nom.
+3. Série au format `AAAAMMJJNN` : `2026120801` pour la première version du 8 décembre 2026.
+
+## 3.2 · root vers admins
+
+1. En satellite, Postfix ne livre rien en local : `/etc/aliases` ne sert plus. Il faut réécrire l'adresse avant l'envoi.
+2. `virtual_alias_maps = hash:/etc/postfix/virtual` dans `main.cf`, et une ligne par adresse dans `/etc/postfix/virtual`.
+3. L'adresse à réécrire est complète : `root@` suivi du contenu de `/etc/mailname`. Après chaque modification : `sudo postmap /etc/postfix/virtual` et `sudo systemctl reload postfix`.
+
+## 3.5 · Lire les en-têtes
+
+1. Chaque serveur traversé **ajoute** un `Received` **en haut** : on lit du bas vers le haut.
+2. Le premier `Received` ajouté par un serveur de confiance (celui de Valtorine) est le seul fiable ; ceux du dessous peuvent être inventés.
+3. Dans `Authentication-Results`, `smtp.mailfrom=` donne le domaine vérifié par SPF, `header.from=` le domaine affiché : DMARC exige qu'ils correspondent.
+
+## 4.3 · Docker et nftables
+
+1. Un port publié par Docker est une **traduction d'adresse** (DNAT) faite avant le routage.
+2. Après la traduction, le paquet n'est plus destiné à l'hôte mais au conteneur : il passe par la chaîne `forward`, pas `input`.
+3. `-p 127.0.0.1:8080:80` ; pour ne vider que votre table : `table inet filtre` suivi de `delete table inet filtre` en tête du fichier, à la place de `flush ruleset`.

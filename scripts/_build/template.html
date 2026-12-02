@@ -16,7 +16,7 @@ $endfor$
   /* Pied de page imprimé (Chrome ≥ 131 : boîtes de marge @page). La couverture n'en a pas. */
   @page {
     @bottom-left   { content: "$pagetitle$"; }
-    @bottom-center { content: "$if(client)$$client$$else$ELIDEN$endif$$if(annee)$ · $annee$$endif$"; }
+    @bottom-center { content: "$if(client)$$client$$else$ELIDEN$endif$$if(annee)$ · $annee$$endif$$if(version)$ · v$version$$endif$"; }
     @bottom-right  { content: counter(page) " / " counter(pages); }
   }
 </style>
@@ -35,7 +35,7 @@ $endfor$
   </div>
   <div class="couverture-bas">
     $if(client)$<p class="couverture-client">$client$</p>$endif$
-    <p class="couverture-infos">$if(annee)$<span>$annee$</span>$endif$$if(auteur)$<span>$for(auteur)$$auteur$$sep$, $endfor$</span>$endif$$if(date)$<span>$date$</span>$endif$</p>
+    <p class="couverture-infos">$if(annee)$<span>$annee$</span>$endif$$if(auteur)$<span>$for(auteur)$$auteur$$sep$, $endfor$</span>$endif$$if(date)$<span>$date$</span>$endif$$if(version)$<span>Version $version$</span>$endif$</p>
   </div>
 </header>
 

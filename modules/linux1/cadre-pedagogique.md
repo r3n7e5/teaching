@@ -17,11 +17,7 @@ Chaque module dure 4 jours : 2 avant Noël, 2 après. Le **jour 4** a lieu en sa
 - **Les jalons** sont des étapes vérifiables de votre infrastructure, par exemple « connexion SSH par clé, mot de passe refusé ». Ils se valident avec le formateur.
 - **Bloqué ?** Demandez de l'aide tôt : n'attendez pas la fin de la séance.
 - **Conseil : tenez un journal de bord** : les commandes passées, vos réponses aux questions, ce que l'IA vous a proposé. C'est aussi votre meilleure fiche de révision.
-- **Coupure de Noël** : avant de partir, atteignez le jalon demandé, faites un snapshot de vos VM et exportez-les (`.ova`) sur un support externe. Un TP est à faire à la maison pendant les vacances.
-
-::: a-completer
-Contenu et modalités du TP à la maison pendant la coupure de Noël.
-:::
+- **Coupure de Noël** : avant de partir, atteignez le jalon demandé, faites un snapshot de vos VM et exportez-les (`.ova`) sur un support externe. Un TP est à faire à la maison pendant les vacances : son contenu vous sera présenté à la fin du jour 2.
 
 # L'IA pendant les TP
 
@@ -55,9 +51,7 @@ Chaque module est évalué séparément, le jour 4, en salle informatique, **ind
 
 La note de chaque module combine les jalons validés pendant les TP et l'épreuve. En cas d'écart important entre votre infrastructure et votre écrit, vous pourrez être reçu individuellement pour un court échange. Toute fraude relève du règlement de l'école.
 
-::: a-completer
-Pondération (jalons / épreuve), format exact de l'épreuve, documentation autorisée (pages `man`, `--help`).
-:::
+La pondération entre jalons et épreuve, le format exact de l'épreuve et la documentation autorisée vous seront précisés avant la coupure de Noël.
 
 # Pour aller plus loin
 

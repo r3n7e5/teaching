@@ -1000,7 +1000,7 @@ Distribuer le mémo VirtualBox (modules/commun/memo-virtualbox.md → PDF) et le
 
 ## ./mise-en-route.sh
 
-1. Importez les trois VM : *Fichier › Importer un appareil virtuel*
+1. Importez `gw` et `srv` : *Fichier › Importer un appareil virtuel* (`client` arrive au TP2)
 2. Vérifiez le réseau host-only `192.168.56.0/24`, et 1 Go de mémoire par VM
 3. Démarrez `gw` et `srv`
 4. Connectez-vous depuis votre poste :

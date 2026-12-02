@@ -98,3 +98,32 @@ Ensuite : éteindre, `"$V" snapshot srv restore prete`, redémarrer, se connecte
 ```
 
 Copier les `.ova` sur des clés USB : un téléchargement par le wifi de l'école à 20 en même temps ne passe pas. Un fichier par VM reste sous la limite de 4 Go des clés en FAT32, et permet de ne distribuer `client` qu'au TP2.
+
+## Idée : des traces qui changent à chaque session (non développée)
+
+**Problème** : le matériel circule d'une promotion à l'autre. Un corrigé, une correction ou des notes d'étudiant de l'an passé donnent les réponses de l'enquête (compte du prestataire, adresses, nombre d'échecs, date, port…), qui sont aujourd'hui fixes dans `prepare-srv.sh`.
+
+**Principe** : `prepare-srv.sh` tire les valeurs des traces d'une **graine** propre à la session, par exemple `sudo bash prepare-srv.sh --graine ESIEA-2027`. Même graine → mêmes valeurs (reproductible : on peut refaire l'image) ; graine différente → enquête différente. Les fuites deviennent sans effet, sans réécrire le TP.
+
+**Ce qui varierait**, toujours vraisemblable et sans danger hors du labo :
+
+| Trace | Valeur fixe aujourd'hui | Variation |
+|---|---|---|
+| Compte du prestataire | `support` | dans une liste : `support`, `maint`, `presta`, `helpdesk`, `infog`… |
+| Son mot de passe | `Presta2024!` | motif « faible » tiré au hasard |
+| Fichier `sudoers.d` | `99-support` | `9x-<compte>` |
+| Script root modifiable par tous | `sauvegarde.sh`, cron à 2h30 | nom et heure tirés |
+| Attaquant principal | `198.51.100.23`, 312 échecs | adresse des plages de documentation (RFC 5737), nombre entre 150 et 400 |
+| Compromission | 19/10 à 03:12:44 | date et heure tirées dans le mois |
+| Serveur d'exfiltration | `203.0.113.50` | autre adresse RFC 5737 |
+| Service caché | port 4444, `presta-debug` | port et nom d'unité tirés |
+| Timer | `sync-presta`, toutes les 10 min | nom et période tirés |
+
+**Ce qu'il faut adapter en même temps** :
+
+- `prepare-srv.sh` écrit une **fiche des valeurs de la session** (`vm/valeurs-<graine>.md`, formateur uniquement) ;
+- le corrigé formateur renvoie à cette fiche au lieu de citer les valeurs en dur (ou la fiche est incluse au rendu) ;
+- `verifier-vm.sh` lit la fiche pour contrôler les traces ;
+- les drapeaux CTFd (`../../commun/ctfd/README.md`) sont générés depuis la fiche.
+
+**Aller plus loin : une enquête par étudiant.** Les traces seraient tirées au **premier démarrage** de chaque VM, avec le `machine-id` comme graine : deux étudiants n'ont plus les mêmes réponses (copie impossible, drapeaux CTFd individuels). Coût : le formateur doit retrouver les valeurs de chacun (un script qui les recalcule depuis le `machine-id`), et la correction collective devient une correction de **méthode** plutôt que de valeurs.

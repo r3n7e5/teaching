@@ -1,0 +1,72 @@
+Système
+  OK   nom d'hôte = srv
+  OK   /etc/hosts : 127.0.1.1 srv
+  OK   fuseau Europe/Paris
+  OK   machine-id présent
+  OK   clés d'hôte SSH présentes
+  OK   cloud-init désactivé
+  --   système : Ubuntu 26.04.1 LTS · noyau 7.0.0-44-generic
+  --   machine-id : 35b0a0a28f7a420fa9d1ffca2033fafa (doit différer d'une VM à l'autre)
+  --   sudo : sudo-rs 0.2.13-0ubuntu1.2
+
+Réseau
+  OK   enp0s8 = 192.168.56.20/24
+  OK   enp0s3 a une adresse (DHCP NAT)
+  OK   une seule route par défaut
+  OK   fichier netplan en 0600
+  OK   résolution DNS (ubuntu.com)
+  OK   accès Internet (archive.ubuntu.com)
+
+Paquets
+  OK   openssh-server installé
+  OK   python3 installé
+  OK   curl installé
+  OK   unattended-upgrades installé
+  OK   acl installé
+  OK   man-db installé
+  OK   tcpdump installé
+  OK   nftables installé
+
+Comptes
+  OK   valtorine existe
+  OK   valtorine dans le groupe sudo
+  OK   root verrouillé
+  OK   aucun compte alice/bob (créés par les étudiants)
+
+SSH
+  OK   ssh.socket ou ssh.service actif
+  OK   PasswordAuthentication yes (config)
+  OK   sshd en service accepte le mot de passe (publickey,password)
+
+Nettoyage de la préparation
+  KO   aucun prepare-*.sh qui traîne (/tmp, /home, /root)
+  OK   pas d'historique de valtorine
+  OK   journal sans trace de prepare-*.sh
+  OK   authorized_keys de valtorine : seulement la clé du prestataire
+
+Traces du prestataire (srv)
+  OK   T1 compte support
+  OK   T1 sudoers.d/99-support
+  OK   T1 sudo-rs applique la règle : support devient root sans mot de passe
+  OK   visudo -c fonctionne (sudo-rs)
+  OK   T2 sauvegarde.sh en 0777
+  OK   T2 tâche cron en root
+  OK   T2 archive /etc lisible par tous
+  OK   T2 l'archive contient etc/shadow
+  OK   T3 notes lisibles par tous
+  OK   T4 auth.log.1 : 312 échecs depuis 198.51.100.23
+  OK   T4 connexion réussie de support le 19/10 à 03:12:44
+  KO   T4 journal non lisible par valtorine (groupe adm)
+  OK   T5 clé du prestataire chez root
+  OK   T6 sync-presta.timer actif
+  OK   T7 presta-debug actif
+  OK   T7 port 4444 en écoute
+  OK   T7 /etc/shadow servi sur le port 4444
+  OK   dates vieillies (sudoers.d/99-support au 20/10)
+
+Rechargement de sshd_config.d (TP1, 2.2)
+  OK   systemctl reload ssh suffit (publickey)
+  OK   état initial rétabli (publickey,password)
+
+2 point(s) en échec sur srv.
+Rappel : restaurer le snapshot pris avant ce contrôle, puis faire les connexions SSH pour « last ».

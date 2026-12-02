@@ -1,0 +1,35 @@
+[Unit]
+Description=Audit de sécurité quotidien (audit-valtorine)
+Documentation=file:/usr/local/sbin/audit-valtorine
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/audit-valtorine --rapport
+# 1 (alertes) et 2 (critiques) sont des résultats, pas des pannes de l'outil : seul 3 met le service en échec
+SuccessExitStatus=1 2
+
+# Durcissement : root, mais enfermé
+ProtectSystem=strict
+ReadWritePaths=/var/lib/audit-valtorine
+StateDirectory=audit-valtorine
+StateDirectoryMode=0700
+ProtectHome=read-only
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+# Pas de PrivateNetwork= : ss ne verrait plus que l'espace réseau privé du service (contrôle des ports muet)
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_NET_ADMIN CAP_SYS_PTRACE CAP_AUDIT_READ
+Nice=10
+IOSchedulingClass=idle

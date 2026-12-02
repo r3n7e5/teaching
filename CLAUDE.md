@@ -41,6 +41,7 @@ dist/                    # HTML/PDF générés (non versionnés, .gitignore)
 Conventions :
 - Noms de fichiers en minuscules, sans espaces ni accents, numérotés sur deux chiffres (`01-`, `02-`…) pour garder l'ordre.
 - Les corrigés sont dans des fichiers séparés suffixés `.solution.md` — jamais dans le sujet — pour pouvoir distribuer le sujet seul.
+- Correction **étudiant** (facultative) : `.correction.md`, l'essentiel et la démarche, **sans** les réponses propres à l'image (comptes, fichiers, adresses, dates de l'enquête), car le matériel circule d'une promotion à l'autre. Distribuée avec `archive.py --corrections`.
 - Images dans `assets/` du module, référencées en chemin relatif (`../assets/xxx.png`).
 - Une séance = idéalement un fichier slides + un support + un TP portant le même numéro.
 
@@ -133,11 +134,28 @@ sous-titre: "Travaux pratiques"     # badge : Travaux pratiques / Support de cou
 
 **Charte** (`style.css`) : bleu nuit `#0c3542`, ambre `#f2a93b`, blanc cassé `#f3f5f2` (couleurs du logo) ; Jost (titres), Inter (texte), JetBrains Mono (code). Logos de rendu détourés dans `scripts/_build/eliden-*.png`, générés depuis `logo/` (ne pas retoucher les originaux).
 
+Versions des documents distribués :
+- Un document déjà distribué porte `version: "X.Y"` dans son en-tête (affiché dans le bandeau et le pied de page), dans le sujet comme dans le corrigé.
+- La section `# Historique des versions` (version, date, modifications) est **uniquement dans le corrigé formateur**, jamais dans le sujet.
+- Correction en cours d'année : `Y + 1` (1.0 → 1.1). Nouvelle année avec des changements : `X + 1` (1.x → 2.0). Le corrigé suit la version du sujet.
+- Toute modification d'un document versionné met à jour la version des deux fichiers et ajoute une ligne à l'historique du corrigé. Une version pas encore distribuée peut être complétée sans changer de numéro.
+
 Rédaction des TP/TD :
 - Commencer par les **objectifs** et les **prérequis**, puis des exercices numérotés (`## Exercice 1 — …`).
 - Commandes à taper en blocs de code ; sortie attendue dans un bloc séparé si utile.
 - Le fichier `.solution.md` reprend la même numérotation d'exercices.
 - Pour les évaluations, indiquer le barème par question.
+
+## Archives à distribuer
+
+`scripts/_build/archive.py` assemble un `.zip` par module (et régénère les PDF absents ou périmés) :
+
+```bash
+python scripts/_build/archive.py linux1 --slides 01 --tp 1            # étudiant : slides « étudiant », sujets, cadre, documents commun/
+python scripts/_build/archive.py linux1 --tp 1 2 bonus --formateur    # + slides complètes (PDF, HTML) et corrigés
+```
+
+L'archive étudiant refuse tout corrigé et toute version formateur des slides ; toute archive est refusée s'il reste un encadré `::: a-completer` dans un document sélectionné. Sortie : `dist/archives/<module>-<etudiant|formateur>-<date>.zip`.
 
 ## Outils disponibles sur la machine
 

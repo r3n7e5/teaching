@@ -10,18 +10,14 @@ sous-titre: "À lire avant le premier TP"
 
 # Déroulement des modules
 
-Chaque module dure 4 jours : 2 avant Noël, 2 après. Le **jour 4** a lieu en salle informatique : révision le matin, puis épreuve.
+Chaque module dure 4 jours : 2 avant Noël, 2 après. Dans ce module, le **jour 4** est entièrement consacré à l'épreuve, en salle informatique.
 
 - **Vos VM sont votre production.** Vous les installez, les configurez et les sauvegardez vous-même. Comme en entreprise, personne ne le fera à votre place, et une erreur se répare.
-- **Chaque TP** comporte un tronc commun, obligatoire, et une partie « pour aller plus loin », facultative.
+- **Un TP par jour**, découpé en phases. Chaque TP comporte un tronc commun, obligatoire, et une partie « pour aller plus loin », facultative, qui propose notamment d'automatiser la phase avec Ansible.
 - **Les jalons** sont des étapes vérifiables de votre infrastructure, par exemple « connexion SSH par clé, mot de passe refusé ». Ils se valident avec le formateur.
 - **Bloqué ?** Demandez de l'aide tôt : n'attendez pas la fin de la séance.
 - **Conseil : tenez un journal de bord** : les commandes passées, vos réponses aux questions, ce que l'IA vous a proposé. C'est aussi votre meilleure fiche de révision.
-- **Coupure de Noël** : avant de partir, atteignez le jalon demandé, faites un snapshot de vos VM et exportez-les (`.ova`) sur un support externe. Un TP est à faire à la maison pendant les vacances.
-
-::: a-completer
-Contenu et modalités du TP à la maison pendant la coupure de Noël.
-:::
+- **Coupure de Noël** : avant de partir, atteignez le jalon demandé, faites un snapshot de vos VM et exportez-les (`.ova`) sur un support externe. Pas de TP à la maison pour ce module.
 
 # L'IA pendant les TP
 
@@ -48,16 +44,15 @@ On a le temps d'apprendre et de comprendre : **ce n'est pas une course**. Une IA
 
 # Évaluation
 
-Chaque module est évalué séparément, le jour 4, en salle informatique, **individuellement et sans IA**. Chacun part de VM fournies, identiques pour tous :
+L'épreuve a lieu le jour 4, en salle informatique, **sans IA**. Chaque groupe part de VM fournies, identiques pour tous :
 
-- **construction** d'une infrastructure selon un cahier des charges ;
-- **écrit sur papier** : questions sur votre propre infrastructure, et questions de compréhension.
+- **construction en groupe** (3 ou 4) d'une infrastructure selon un cahier des charges : chacun est responsable de services attribués à l'avance, et toute la configuration passe par un dépôt git de playbooks Ansible, où chacun commite sous son nom ;
+- **incident individuel** : redéployer l'infrastructure du groupe sur vos propres VM, puis réparer une panne ;
+- **écrit individuel sur papier** : questions sur vos services, sur ceux de vos coéquipiers, et questions de compréhension.
 
-La note de chaque module combine les jalons validés pendant les TP et l'épreuve. En cas d'écart important entre votre infrastructure et votre écrit, vous pourrez être reçu individuellement pour un court échange. Toute fraude relève du règlement de l'école.
+La note combine les jalons validés pendant les TP et l'épreuve. Travailler en équipe ne dispense pas de comprendre ce que les autres ont fait : l'incident et l'écrit le vérifient. En cas d'écart important entre votre part du travail et votre écrit, vous pourrez être reçu individuellement pour un court échange. Toute fraude relève du règlement de l'école.
 
-::: a-completer
-Pondération (jalons / épreuve), format exact de l'épreuve, documentation autorisée (pages `man`, `--help`).
-:::
+La pondération, le format exact de l'épreuve et la documentation autorisée vous seront précisés avant la coupure de Noël.
 
 # Pour aller plus loin
 
@@ -71,11 +66,13 @@ Pondération (jalons / épreuve), format exact de l'épreuve, documentation auto
 |---|---|
 | [doc.ubuntu-fr.org](https://doc.ubuntu-fr.org/) | la documentation communautaire d'Ubuntu, en français |
 | [documentation.ubuntu.com/server](https://documentation.ubuntu.com/server/) | la documentation officielle d'Ubuntu Server |
-| [httpd.apache.org/docs](https://httpd.apache.org/docs/) · [nginx.org/en/docs](https://nginx.org/en/docs/) | les serveurs web du module |
+| [httpd.apache.org/docs](https://httpd.apache.org/docs/2.4/fr/) · [nginx.org/en/docs](https://nginx.org/en/docs/) | les serveurs web du module |
 | [mariadb.com/kb](https://mariadb.com/kb/) | la base de connaissances de MariaDB |
-| [docs.docker.com](https://docs.docker.com/) | Docker et docker compose |
 | [bind9.readthedocs.io](https://bind9.readthedocs.io/) | le serveur DNS BIND 9 |
-| [elastic.co/guide](https://www.elastic.co/guide/) | Elasticsearch et Kibana |
+| [postfix.org/documentation.html](https://www.postfix.org/documentation.html) | le serveur de mail Postfix |
+| [docs.docker.com](https://docs.docker.com/) | Docker et docker compose |
+| [docs.ansible.com](https://docs.ansible.com/) | Ansible ; hors ligne : `ansible-doc <module>` |
+| [elastic.co/guide](https://www.elastic.co/guide/) | Elasticsearch et Kibana (TP bonus) |
 
 ## Sécuriser, se tenir à jour
 
@@ -84,6 +81,7 @@ Pondération (jalons / épreuve), format exact de l'épreuve, documentation auto
 | [ssl-config.mozilla.org](https://ssl-config.mozilla.org/) | générer une configuration TLS correcte pour Apache ou Nginx |
 | ANSSI, recommandations TLS et GNU/Linux ([cyber.gouv.fr](https://cyber.gouv.fr/)) | les guides de référence pour durcir un service |
 | [CERT-FR](https://www.cert.ssi.gouv.fr/) | les alertes et avis de sécurité : la veille |
+| [mxtoolbox.com](https://mxtoolbox.com/) · [learndmarc.com](https://www.learndmarc.com/) | vérifier et comprendre SPF, DKIM, DMARC |
 | [explainshell.com](https://explainshell.com/) | décortiquer une ligne de commande, option par option |
 
 ## Vidéos

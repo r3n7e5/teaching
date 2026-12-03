@@ -43,6 +43,7 @@ Conventions :
 - Les corrigés sont dans des fichiers séparés suffixés `.solution.md` — jamais dans le sujet — pour pouvoir distribuer le sujet seul.
 - Correction **étudiant** (facultative) : `.correction.md`, l'essentiel et la démarche, **sans** les réponses propres à l'image (comptes, fichiers, adresses, dates de l'enquête), car le matériel circule d'une promotion à l'autre. Distribuée avec `archive.py --corrections`.
 - Images dans `assets/` du module, référencées en chemin relatif (`../assets/xxx.png`).
+- Fichiers **fournis aux étudiants** avec un TP (configuration à reprendre, journaux…) : `assets/tp-NN/` ; `archive.py` les embarque dans `tp/fichiers/tp-NN/`. Jamais de solution dans ce dossier.
 - Une séance = idéalement un fichier slides + un support + un TP portant le même numéro.
 
 ## Slides (Marp)

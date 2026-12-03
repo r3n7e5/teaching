@@ -10,6 +10,7 @@ Usage (depuis n'importe où) :
 Contenu de l'archive étudiant :
     slides/NN-*.pdf         version étudiant des slides (diapos <!-- formateur --> retirées)
     tp/tp-NN-*.pdf          sujets seuls, jamais les corrigés
+    tp/fichiers/tp-NN/      fichiers fournis avec le TP (modules/<module>/assets/tp-NN/)
     cadre-pedagogique.pdf   si le module en a un
     memo-virtualbox.pdf     et les autres documents de modules/commun/
 L'archive formateur ajoute : slides complètes (PDF + HTML avec notes) et corrigés (*.solution.pdf).
@@ -72,6 +73,12 @@ def main() -> None:
         corrige = sujet.with_name(sujet.stem + '.solution.md')
         if args.formateur and corrige.exists():
             contenu.append((rendre_doc(corrige, args.reconstruire), f'tp/corriges/{corrige.stem}.pdf'))
+        # Fichiers fournis aux étudiants pour ce TP : modules/<module>/assets/tp-NN/ (ou tp-noel/, tp-bonus/)
+        prefixe = '-'.join(sujet.name.split('-')[:2])
+        dossier = module / 'assets' / prefixe
+        if dossier.is_dir():
+            for f in sorted(x for x in dossier.rglob('*') if x.is_file()):
+                contenu.append((f, f'tp/fichiers/{prefixe}/{f.relative_to(dossier).as_posix()}'))
     for correction in corrections:
         contenu.append((rendre_doc(correction, args.reconstruire), f'tp/corrections/{correction.stem}.pdf'))
     for doc in documents:
@@ -150,7 +157,7 @@ def controle_a_completer(sources: list[Path]) -> None:
 def controle_etudiant(contenu: list[tuple[Path, str]]) -> None:
     """Garde-fou : jamais de corrigé ni de slides complètes dans l'archive étudiant."""
     for fichier, nom in contenu:
-        if '.solution' in fichier.name or 'corriges/' in nom:
+        if '.solution' in fichier.name or 'corriges/' in nom or (nom.startswith('tp/fichiers/') and 'solution' in nom.lower()):
             sys.exit(f'Corrigé dans l\'archive étudiant : {fichier.name}')
         if nom.startswith('slides/') and not fichier.name.endswith('.etudiant.pdf'):
             sys.exit(f'Slides non « étudiant » dans l\'archive étudiant : {fichier.name}')

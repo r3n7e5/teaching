@@ -132,6 +132,11 @@ Recommandations :
 - **3** : risqué ; mieux vaut fournir `web` préparé, comme `srv`.
 - Formes possibles : TP bonus, « pour aller plus loin » du TP3, ou partie de l'épreuve. La coupure de Noël est déjà occupée par le TP « Le gardien de Valtorine ».
 
+**À intégrer à la refonte du TP3** :
+
+- la **préparation** retirée du TP2 : paquet WireGuard sur pfSense, client WireGuard sur le poste (droits administrateur à vérifier tôt), redirections VirtualBox TCP `127.0.0.1:8080` et UDP `127.0.0.1:51820` sur la carte NAT de `pfsense` ;
+- **ufw** comme pare-feu local d'un serveur (`srv`) : `default deny incoming`, SSH autorisé depuis le bastion seulement, puis `nft list ruleset` pour constater que ufw écrit dans nftables. Règle à retenir : ne jamais mélanger ufw et un `nftables.conf` écrit à la main sur une même machine.
+
 ## Idée : suivi de la progression avec CTFd
 
 Questions des TP à réponse exacte transformées en drapeaux CTFd, pour voir en direct où en est chacun (suivi, pas notation). Détail, drapeaux du TP1 et du TP2, choix CTFd / Moodle : [`../commun/ctfd/README.md`](../commun/ctfd/README.md) (note commune à tous les modules).

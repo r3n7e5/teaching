@@ -1,12 +1,13 @@
 ---
 title: "TP 2 — Réseau et filtrage"
 sous-titre: "Travaux pratiques"
+version: "1.0"
 numerotation: false
 ---
 
 ::: objectifs
 - Lire et configurer le réseau d'une machine Linux : adresses, routes, ports en écoute.
-- Faire de `gw` une passerelle : routage, NAT, filtrage **nftables** avec une politique « tout refuser ».
+- Faire de `gw` une passerelle : routage, NAT, et **reprendre un pare-feu nftables** hérité : le lire, le mettre à l'épreuve, le corriger.
 - Remplacer la passerelle par un pare-feu d'entreprise, **pfSense**, qui sépare trois zones : LAN, DMZ et SERVEURS.
 - Comprendre ce que l'interface de pfSense fait sous le capot, en appliquant **la même politique** des deux façons.
 :::
@@ -93,27 +94,135 @@ sudo tcpdump -ni <interface-NAT> icmp
 
 # Phase 2 — Filtrer avec nftables [1h30]{.points}
 
-## 2.1 La politique
+## 2.0 Comprendre le filtrage
 
-Avant d'écrire une règle, on écrit la **politique** :
+À lire avant d'écrire la moindre règle : tout le reste de la phase en découle.
+
+### Les familles de pare-feu
+
+| Famille | Ce qu'il regarde | Exemples |
+|---|---|---|
+| **Filtrage sans état** | chaque paquet isolément : adresses, protocole, ports | listes de contrôle d'un routeur |
+| **Filtrage avec état** | en plus, la **connexion** à laquelle le paquet appartient | **nftables**, **pfSense** (ce TP) |
+| **Applicatif** | le contenu : URL, en-têtes HTTP… | proxy **Squid** (TP3), pare-feu applicatif web |
+
+### Netfilter : où passent les paquets
+
+Le filtrage de Linux se fait **dans le noyau**, par **Netfilter**. Un paquet traverse des **points d'accroche** (*hooks*), et à chacun on peut attacher des règles :
+
+```text
+ entrée                    décision de routage
+ carte --> PREROUTING --> [ ce paquet est-il pour moi ? ]
+           (DNAT)                |                  |
+                                oui                non
+                                 v                  v
+                               INPUT             FORWARD  (si le routage
+                                 v                  |      est activé)
+                          processus local           |
+                                 v                  |
+                              OUTPUT                |
+                                 v                  v
+ carte <-- POSTROUTING <---------+------------------+
+ sortie    (SNAT, masquerade)
+```
+
+| Le paquet… | Point d'accroche | Exemple dans ce TP |
+|---|---|---|
+| est destiné à la machine elle-même | `input` | SSH de votre poste vers `gw` |
+| traverse la machine (routage) | `forward` | `client` qui va sur Internet **à travers** `gw` |
+| est émis par la machine | `output` | `gw` qui fait `apt update` |
+| va sortir, juste avant la carte | `postrouting` | changement de l'adresse source (NAT) |
+| vient d'arriver, avant le routage | `prerouting` | changement de l'adresse de destination (redirection de port) |
+
+Une erreur classique : filtrer dans `input` le trafic qui **traverse** la machine. Pour un routeur, l'essentiel se passe dans `forward`.
+
+### Le vocabulaire de nftables
+
+- **Table** : un conteneur, avec une **famille** : `ip` (IPv4), `ip6`, ou **`inet`** (les deux à la fois).
+- **Chaîne de base** : attachée à un point d'accroche, avec un **type** (`filter` pour filtrer, `nat` pour traduire), une **priorité** (l'ordre entre chaînes du même point), et une **politique** (`accept` ou `drop`) appliquée au paquet qu'aucune règle n'a tranché.
+- **Règle** : des **critères** (interface, adresses, protocole, ports, état de connexion…) puis une **action**.
+
+```text
+table inet exemple {
+    chain entree {
+        type filter hook input priority filter; policy drop;
+        tcp dport 80 accept                          # critère, puis action
+        log prefix "refus-entree: " counter           # rien d'accepté plus haut : on trace
+    }
+}
+```
+
+### Comment une règle est évaluée
+
+- Les règles d'une chaîne sont lues **dans l'ordre**, de haut en bas.
+- Une règle s'applique si **tous** ses critères correspondent.
+- La **première action définitive** (`accept`, `drop`, `reject`) arrête la lecture de la chaîne. `log` et `counter`, eux, ne tranchent rien : la lecture continue.
+- Aucune règle n'a tranché ? C'est la **politique** de la chaîne qui s'applique.
+- Conséquence : l'ordre compte. Une règle large placée trop haut masque toutes celles du dessous.
+
+| Action | Effet | Vu par l'émetteur |
+|---|---|---|
+| `accept` | le paquet passe | — |
+| `drop` | jeté en silence | `Connection timed out` |
+| `reject` | jeté, avec une réponse d'erreur | `Connection refused` |
+| `log` | trace dans le journal du noyau (`journalctl -k`), puis on continue | — |
+| `counter` | compte paquets et octets, puis on continue | — |
+
+### Le suivi de connexions
+
+Un pare-feu **avec état** garde la liste des connexions en cours (*conntrack*). Chaque paquet a un **état** :
+
+- `new` : le premier paquet d'une connexion ;
+- `established` : un paquet d'une connexion déjà acceptée, **dans les deux sens** ;
+- `related` : un paquet lié à une connexion existante (un message d'erreur ICMP, par exemple) ;
+- `invalid` : un paquet qui n'appartient à rien de cohérent, à jeter.
+
+On autorise donc le **premier paquet** des flux voulus, et une règle unique laisse passer **tout ce qui suit**, réponses comprises.
+
+### La traduction d'adresses (NAT)
+
+Les adresses du LAN (`10.42.10.0/24`) sont privées : elles ne circulent pas sur Internet. Pour qu'un poste du LAN sorte, la passerelle **remplace l'adresse source** par la sienne en sortie (point `postrouting`) et note la correspondance pour rendre la réponse au bon poste : c'est la **traduction d'adresse source** (SNAT), dont `masquerade` est une forme. L'inverse, **changer la destination** à l'arrivée (point `prerouting`), sert à publier un service interne : redirection de port, ou DNAT (au TP3, avec pfSense).
+
+Le NAT ne remplace pas le filtrage : il se configure dans une chaîne de type `nat`, le filtrage dans des chaînes de type `filter`.
+
+### iptables, ufw, firewalld : et nftables ?
+
+`iptables` est l'ancienne interface de Netfilter : vous la croiserez dans beaucoup de documentations. **nftables** la remplace dans les distributions récentes. Des outils plus simples, comme **ufw** (Ubuntu) ou **firewalld** (Red Hat), écrivent des règles à votre place dans le noyau. Ne mélangez jamais deux de ces outils sur une même machine.
+
+```bash
+sudo nft list ruleset                 # tout ce qui est chargé, avec les compteurs
+sudo nft -a list ruleset              # idem, avec le numéro (handle) de chaque règle
+sudo nft -c -f /etc/nftables.conf     # vérifier un fichier sans l'appliquer
+sudo nft -f /etc/nftables.conf        # appliquer
+sudo journalctl -k -f                 # suivre les paquets journalisés
+```
+
+## 2.1 La politique voulue
+
+Avant de lire ou d'écrire une règle, on écrit la **politique** :
 
 | Flux | Décision |
 |---|---|
 | LAN → Internet : HTTP, HTTPS, DNS, ping | autorisé, avec traduction d'adresse (NAT) |
 | Administration → `gw` : SSH | autorisé |
+| `gw` → Internet (mises à jour, DNS) | autorisé |
 | Réponses aux connexions autorisées | autorisé |
-| Tout le reste, vers `gw` ou à travers `gw` | **refusé et journalisé** |
+| Tout le reste, vers `gw` ou à travers `gw`, en IPv4 **comme en IPv6** | **refusé et journalisé** |
 
-## 2.2 Le jeu de règles
+## 2.2 Le pare-feu du prestataire
 
-Écrivez `/etc/nftables.conf`, avec :
+Avant de partir, InfoGérance Express vous a envoyé par mail « le pare-feu de la passerelle, testé, OK pour la prod ». Il est dans votre archive : `tp/fichiers/tp-02/nftables-prestataire.conf`. Son en-tête raconte comment il a été écrit : le prestataire a demandé à un assistant IA de le générer, puis l'a appliqué sans le relire.
 
-- des variables (`define`) pour les noms d'interface et le réseau LAN ;
-- une table `inet filtre` avec les chaînes `input` et `forward` en politique `drop`, qui acceptent d'abord les connexions déjà établies, puis seulement les flux de la politique, et **journalisent** ce qui est refusé (`log prefix …`) ;
-- une table `ip nat` qui **masque** (`masquerade`) le LAN derrière l'interface NAT de `gw`.
+```text
+« Écris-moi un fichier nftables pour ma passerelle Ubuntu : le réseau 10.42.10.0/24
+  sort sur Internet par enp0s3 avec du NAT, et je veux pouvoir m'y connecter en SSH.
+  Fais simple, ça doit marcher tout de suite. »
+```
+
+Votre mission : **le reprendre**. Le lire, le mettre à l'épreuve, le corriger, et prouver que la politique de 2.1 est appliquée.
 
 ::: attention
-**Filet de sécurité** : avant d'appliquer un jeu de règles sur une machine distante, programmez son annulation automatique, et annulez-la une fois la connexion vérifiée.
+**Filet de sécurité** : avant d'appliquer un jeu de règles sur une machine distante, programmez son annulation automatique, et annulez-la une fois la connexion vérifiée. Gardez la console VirtualBox de `gw` ouverte.
 
 ```bash
 sudo systemd-run --on-active=3min /usr/sbin/nft flush ruleset
@@ -123,42 +232,83 @@ systemctl list-timers 'run-*'          # puis : sudo systemctl stop run-<…>.ti
 ```
 :::
 
-Rendez les règles permanentes (`nftables.service`) et vérifiez après un redémarrage de `gw`.
-
-## 2.3 Tester et observer
-
-Depuis `client` :
+Prenez un snapshot de `gw`, copiez le fichier depuis votre poste, installez-le comme configuration de `gw` et appliquez-le avec le filet de sécurité :
 
 ```bash
-curl -sI https://www.debian.org | head -1     # autorisé
-ping -c 2 9.9.9.9                              # autorisé
-nc -vz -w 3 9.9.9.9 22                         # refusé
+scp nftables-prestataire.conf gw:/tmp/                      # sur votre poste
+sudo cp /tmp/nftables-prestataire.conf /etc/nftables.conf   # sur gw
 ```
 
-Sur `gw`, retrouvez les refus dans le journal du noyau (`journalctl -k`) et les compteurs dans `sudo nft list ruleset`.
+Vérifiez que « ça marche » : depuis `client`, `curl -sI https://www.debian.org | head -1` répond.
 
-❓ Pourquoi la règle `ct state established,related` est-elle la première ? Que se passerait-il sans elle ?
+## 2.3 Lire avant de tester
 
-❓ Que fait exactement `masquerade` ? Quelle différence avec `snat` ?
+Avec la section 2.0 sous les yeux, lisez le fichier chaîne par chaîne. Pour chacune : à quel point d'accroche est-elle attachée, quelle est sa politique, que laisse-t-elle passer ?
+
+Écrivez dans votre journal la **politique réelle** de ce fichier, sous la même forme que le tableau de 2.1, puis comparez les deux tableaux.
+
+❓ L'en-tête de la chaîne `input` affirme « Sécurisé : tout est bloqué par défaut ». Est-ce vrai pour `input` ? Pour le reste du fichier ?
+
+❓ Que filtre ce fichier en **IPv6** ? (Regardez la famille des tables.)
+
+## 2.4 Mettre à l'épreuve
+
+Lancez ces tests et notez pour chacun le résultat **attendu** (d'après 2.1) et le résultat **obtenu** :
+
+```bash
+# depuis client
+nc -vz -w 3 9.9.9.9 22                  # SSH vers Internet
+nc -vz -w 3 10.42.10.1 22               # SSH vers gw, depuis le LAN
+ping -c 2 192.168.56.1                  # le réseau d'administration, depuis le LAN
+ping -6 -c 2 <adresse fe80:: de gw sur le LAN>%<interface>   # IPv6 (ip -6 -br address sur gw)
+
+# sur gw
+sudo apt update                          # gw doit pouvoir se mettre à jour
+sudo journalctl -k --since "10 min ago" # les refus sont-ils journalisés ?
+sudo tcpdump -ni enp0s8 icmp            # pendant le ping de client vers 192.168.56.1 : quelle adresse source ?
+sudo nft -f /etc/nftables.conf; sudo nft list ruleset | grep -c 'dport 22'   # recharger deux fois…
+```
+
+**Trouvez au moins 6 défauts.** Pour chacun, notez dans votre journal : la ligne en cause, ce qu'elle laisse faire (ou empêche), et le test qui le prouve.
+
+## 2.5 Corriger
+
+Corrigez `/etc/nftables.conf` pour appliquer **exactement** la politique de 2.1 : une table `inet` (IPv4 et IPv6), des chaînes `input` et `forward` en politique `drop` qui acceptent d'abord les connexions établies, les seuls flux de la politique, et des refus **journalisés** (`log prefix …`). Gardez le fichier lisible : variables (`define`), une règle par flux, des commentaires **vrais**.
+
+Appliquez avec le filet de sécurité, relancez **tous** les tests de 2.4 : chaque résultat obtenu doit être le résultat attendu. Rendez les règles permanentes (`nftables.service`) et vérifiez après un redémarrage de `gw`.
+
+❓ Pourquoi la règle `ct state established,related` est-elle la première ? Quel symptôme du fichier d'origine son absence expliquait-elle ?
+
+❓ Que fait exactement `masquerade` ? Quelle différence avec `snat` ? Pourquoi faut-il préciser l'interface de sortie ?
 
 ❓ Que montre `sudo iptables -L` ? Pourquoi ne voit-on pas vos règles ?
+
+❓ Le prestataire avait « testé : le client va sur Internet, le SSH fonctionne ». Pourquoi ces deux tests ne prouvaient-ils rien sur la sécurité ? Qu'est-ce qu'un bon test de pare-feu ?
 
 ::: encadre
 **Jalon J4 · Passerelle Linux** — à valider avec le formateur
 
+- la liste des défauts du fichier du prestataire est dans votre journal, chacun avec le test qui le prouve ;
 - `client` sort sur Internet par `gw` (NAT) en HTTP, HTTPS, DNS et ping, et **rien d'autre** ;
-- `input` et `forward` en politique `drop`, refus journalisés ;
+- `input` et `forward` en politique `drop`, IPv4 et IPv6, refus journalisés ; `gw` se met à jour ;
 - SSH vers `gw` uniquement depuis le réseau d'administration ;
 - règles chargées au démarrage.
 :::
 
 ::: astuce
-**Pour aller plus loin** : limitez le ping entrant (`limit rate`), regroupez les ports dans un ensemble nommé (`set`), et ajoutez le support d'IPv6 sans ouvrir plus que la politique.
+**Pour aller plus loin**
+
+- **Réécrivez le prompt** du prestataire pour qu'il soit précis : politique complète, interfaces, IPv6, journalisation. Faites générer un nouveau fichier par un assistant, puis soumettez-le **aux mêmes tests** qu'en 2.4 avant d'en appliquer une ligne. Que constatez-vous ? Un prompt précis exige de savoir ce que l'on veut : lequel des deux, du prompt ou du fichier, vous a demandé le plus de réflexion ?
+- Limitez le ping entrant (`limit rate`), regroupez les ports dans un ensemble nommé (`set`).
 :::
 
 # Phase 3 — pfSense en coupure [1h30]{.points}
 
 VM allumées : `pfsense`, `gw`, `srv` et `client` (4 × 1 Go).
+
+::: attention
+**Avant toute modification, prenez un snapshot de `gw`** (*Machine › Prendre un instantané*, nom : `passerelle-nftables`), VM éteinte de préférence. Il garde votre passerelle Linux de la phase 2, validée au jalon J4 : vous pourrez y revenir si la bascule vers pfSense tourne mal, et retrouver votre `nftables.conf` pour la comparaison de l'étape 4.4. Faites de même pour `srv`, qui change aussi de réseau.
+:::
 
 ## 3.1 La nouvelle topologie
 
@@ -262,30 +412,15 @@ Exportez la configuration (*Diagnostics › Backup & Restore*) et conservez `con
 ❓ Que contient `config.xml` de sensible ? Comment le protéger ?
 
 ::: encadre
-**Jalon J5 · pfSense** — à valider avec le formateur · état de référence avant Noël
+**Jalon J5 · pfSense** — à valider avec le formateur
 
 - pfSense en coupure : WAN, LAN `10.42.10.0/24`, DMZ `10.42.20.0/24`, SERVEURS `10.42.30.0/24` ;
 - `gw` en DMZ, sans patte dans le LAN, et ne route pas ;
 - `srv` dans SERVEURS, joignable en SSH uniquement par le bastion, à travers pfSense ;
 - la politique est appliquée : sorties web seulement, aucune zone n'atteint le LAN, refus journalisés ;
 - `config.xml` exporté et conservé sur `srv`, droits `600`.
-
-**Avant de partir en vacances** : préparez le TP3 (ci-dessous), puis snapshot des quatre VM (pfSense compris) et export (`.ova`) sur un support externe.
 :::
 
 ::: astuce
 **Pour aller plus loin** : désactivez l'anti-lockout du LAN, puisque l'administration passe désormais par le bastion. Relisez vos règles : sont-elles lisibles par un collègue (alias, descriptions) ?
 :::
-
-# Avant Noël : préparer le TP3 [30 min]{.points}
-
-À faire au dernier créneau avant les vacances, pour que le TP3 commence directement par le travail utile :
-
-- **pfSense** : installez le paquet **WireGuard** (*System › Package Manager › Available Packages*) ;
-- **votre poste** : installez le client **WireGuard** (application officielle sous Windows et macOS, `wireguard-tools` sous Linux) ; si vous n'avez pas les droits administrateur sur votre poste, signalez-le **maintenant** ;
-- **VirtualBox**, VM `pfsense`, carte 1 (NAT), *Redirection de ports* : créez deux règles :
-
-| Nom | Protocole | IP hôte | Port hôte | Port invité |
-|---|---|---|---|---|
-| site | TCP | `127.0.0.1` | `8080` | `8080` |
-| vpn | UDP | `127.0.0.1` | `51820` | `51820` |

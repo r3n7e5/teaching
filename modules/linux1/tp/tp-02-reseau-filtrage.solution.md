@@ -1,6 +1,7 @@
 ---
 title: "TP 2 — Réseau et filtrage · Corrigé"
 sous-titre: "Corrigé formateur"
+version: "1.0"
 numerotation: false
 ---
 
@@ -14,7 +15,7 @@ Document formateur : ne pas distribuer. Les **kits de rattrapage** se donnent au
 - Noms d'interface VirtualBox (cartes Intel PRO/1000) : `enp0s3`, `enp0s8`, `enp0s9`, `enp0s10` sous Ubuntu ; `em0`, `em1`, `em2` sous pfSense. Vérifier sur les images.
 - Mémoire : 4 VM allumées en phases 3-4 (`pfsense`, `gw`, `srv`, `client`), 1 Go chacune ; `srv` peut rester éteint en phases 1-2.
 - pfSense a **quatre cartes** (WAN, LAN, DMZ, SERVEURS) : le maximum proposé par l'interface de VirtualBox.
-- Le **point de reprise** distribué après Noël correspond au jalon J5 (fin de la phase 4) : **quatre VM**, pfSense compris.
+- Le **point de reprise** de fin de TP2 correspond au jalon J5 (fin de la phase 4) : **quatre VM**, pfSense compris.
 
 # Phase 1 — Réseau et routage
 
@@ -74,9 +75,28 @@ Host client
 
 Les deux fichiers netplan, le fichier `sysctl.d` et le bloc `~/.ssh/config`.
 
-# Phase 2 — Filtrer avec nftables
+# Phase 2 — Reprendre le pare-feu du prestataire
 
-## Corrigé
+Fichier distribué : `modules/linux1/assets/tp-02/nftables-prestataire.conf` (dans l'archive étudiant : `tp/fichiers/tp-02/`). Syntaxe valide (`nft -c` le passe) : tous les défauts sont **de sens**, pas de syntaxe. Il « marche » : le client sort sur Internet, SSH vers `gw` fonctionne.
+
+## Les défauts
+
+| # | Ligne en cause | Conséquence | Le test qui le prouve | Correction |
+|-|----------|------------------------|----------------|------------|
+| 1 | `table ip filtre` | famille `ip` = IPv4 seulement : **IPv6 n'est filtré nulle part**, ni vers `gw` ni à travers | `ping -6` (ou `ssh -6`) vers l'adresse `fe80::` de `gw` depuis `client` : répond | `table inet filtre` |
+| 2 | `input` sans `ct state established,related accept` | les **réponses** aux connexions de `gw` lui-même sont jetées : `apt update`, résolution DNS de `gw` échouent (le « à regarder un jour » de l'en-tête). SSH entrant marche quand même, car chaque paquet vise le port 22 | `sudo apt update` sur `gw` : bloqué | `ct state established,related accept` en tête de `input` (et de `forward`) |
+| 3 | `iifname $LAN accept` en tête de `input` | tout le LAN atteint **tous les services** de `gw` ; la règle masque toutes celles du dessous pour le LAN | `nc -vz 10.42.10.1 22` depuis `client` : accepté | supprimer : le LAN n'a rien à demander à `gw` (sauf, au choix, le ping) |
+| 4 | `tcp dport 22 accept` sans interface | SSH ouvert depuis **toutes** les cartes : LAN, et WAN dès qu'une redirection de port existe | même test que 3 ; lecture de la règle | `iifname $ADMIN tcp dport 22 accept` |
+| 5 | `forward` en `policy accept` | **tout le transit passe**, dans tous les sens et sur tous les ports ; les deux règles d'acceptation sont décoratives | `nc -vz -w 3 9.9.9.9 22` depuis `client` : accepté ; `ping 192.168.56.1` : le LAN atteint le réseau d'administration | `policy drop`, `established,related` en tête, puis les seuls flux de la politique |
+| 6 | aucune règle `log` | les refus de `input` sont **silencieux** : impossible de diagnostiquer ou de détecter une tentative | `journalctl -k` : rien | `log prefix "nft-…-refus: "` en fin de `input` et de `forward` |
+| 7 | `masquerade` sans `oifname $WAN` ni `ip saddr` | **tout** ce qui sort, par n'importe quelle carte, est traduit, y compris vers le réseau d'administration : les journaux ne voient plus l'adresse réelle des postes | `tcpdump -ni enp0s8 icmp` sur `gw` pendant le ping vers `192.168.56.1` : source `192.168.56.10` au lieu de `10.42.10.30` | `oifname $WAN ip saddr $NET_LAN masquerade` |
+| 8 | pas de `flush ruleset` en tête | recharger le fichier **ajoute** les règles une seconde fois au lieu de les remplacer : doublons, et des corrections qui ne prennent pas effet | `nft -f` deux fois, puis `nft list ruleset` : chaque règle apparaît **deux fois** (le test de 2.4 compte `2` règles SSH) | `flush ruleset` en première ligne |
+
+Défauts secondaires, à valoriser s'ils sont trouvés : DNS en TCP absent (les grosses réponses échouent), pas de `ct state invalid drop`, commentaires faux (« Sécurisé : tout est bloqué par défaut »), noms d'interface non vérifiés.
+
+Attendu au jalon : **au moins 6** des 8, chacun prouvé par un test.
+
+## Le fichier corrigé
 
 ```bash
 #!/usr/sbin/nft -f
@@ -122,6 +142,8 @@ table ip nat {
 }
 ```
 
+Avec une table `inet` et `input` en `drop`, **tout IPv6 est refusé**, découverte des voisins comprise : c'est conforme à la politique (IPv6 n'est pas utilisé dans le labo). Ouvrir IPv6 proprement (ICMPv6 nécessaire, mêmes flux) est une piste « pour aller plus loin ».
+
 ```bash
 sudo systemd-run --on-active=3min /usr/sbin/nft flush ruleset
 sudo nft -c -f /etc/nftables.conf && sudo nft -f /etc/nftables.conf
@@ -130,22 +152,30 @@ sudo systemctl enable --now nftables
 sudo journalctl -k -g nft-forward-refus
 ```
 
+Résultats attendus des tests de 2.4 après correction : SSH vers Internet refusé (délai dépassé), SSH vers `gw` depuis le LAN refusé, ping vers `192.168.56.1` refusé, `ping -6` vers `gw` refusé, `apt update` fonctionne, refus présents dans `journalctl -k`, un seul exemplaire de chaque règle après deux chargements.
+
 ## Réponses attendues
 
-- **`established,related` en premier** : l'immense majorité des paquets appartient à une connexion déjà acceptée ; on les accepte tout de suite (performance) et, surtout, sans cette règle les **réponses** seraient bloquées par la politique `drop` : plus rien ne fonctionnerait, même les flux autorisés.
-- **`masquerade`** : remplace l'adresse source par celle de l'interface de sortie, en suivant ses changements (adresse obtenue par DHCP, comme ici). `snat to <adresse>` fixe une adresse : plus efficace quand elle est statique.
+- **« Sécurisé : tout est bloqué par défaut »** : vrai pour `input` en IPv4 seulement, et encore, la règle 3 l'annule pour tout le LAN. Faux pour `forward` (`accept`) et pour IPv6 (rien). Leçon : un commentaire n'est pas une preuve, ni dans un fichier généré, ni dans un fichier écrit par un humain.
+- **IPv6** : une table de famille `ip` ne voit que l'IPv4. Tout l'IPv6 passe : `gw` et tout ce qui est routé sont joignables en IPv6 sans aucun filtrage. Défaut classique, et invisible si on ne teste qu'en IPv4.
+- **`established,related` en premier** : l'immense majorité des paquets appartient à une connexion déjà acceptée ; on les accepte tout de suite (performance) et, surtout, sans cette règle les **réponses** sont bloquées par la politique `drop`. C'est exactement le symptôme du fichier d'origine : `apt update` impossible sur `gw`.
+- **`masquerade`** : remplace l'adresse source par celle de l'interface de sortie, en suivant ses changements (adresse obtenue par DHCP, comme ici). `snat to <adresse>` fixe une adresse : plus efficace quand elle est statique. Sans `oifname`, on traduit aussi ce qui sort vers les réseaux internes (défaut 7).
 - **`iptables -L`** : sous Ubuntu 26.04, `iptables` est `iptables-nft` ; il n'affiche que ses propres tables (`ip filter`…), pas la table `inet filtre` écrite directement en nftables. Deux outils qui écrivent dans le même noyau sans se voir : source classique de règles « fantômes ».
+- **Les tests du prestataire** : « le client va sur Internet » et « SSH marche » ne vérifient que ce qui doit **passer**. Un pare-feu se teste surtout sur ce qui doit être **refusé** : chaque ligne « refusé » de la politique mérite un test, depuis chaque zone, en IPv4 et en IPv6, et le refus doit apparaître dans le journal.
+- **Prompt (pour aller plus loin)** : le prompt vague (« fais simple, ça doit marcher tout de suite ») a obtenu ce qu'il demandait : un fichier qui marche, pas un fichier sûr. Un bon prompt contient la politique complète, donc suppose de l'avoir écrite : c'est le travail de 2.1. Le fichier généré à partir d'un bon prompt doit tout de même passer les tests de 2.4.
 
 ## Pièges fréquents
 
-- Politique `drop` sur `input` appliquée sans la règle SSH d'administration : session coupée. D'où le filet `systemd-run` et la console.
-- Oubli de `ct state established,related` dans `forward` : le DNS passe dans un sens, jamais les réponses.
+- Appliquer le fichier corrigé sans la règle SSH d'administration : session coupée. D'où le filet `systemd-run` et la console.
+- Corriger `input` et oublier `forward` (défaut 5), ou l'inverse pour `established,related`.
+- Garder `table ip` en « corrigeant » le reste : IPv6 toujours ouvert.
+- Oublier `flush ruleset` : les corrections s'empilent sur l'ancien jeu de règles chargé, et les tests donnent des résultats incohérents. `sudo nft list ruleset` montre ce qui est **réellement** chargé.
 - `nftables.service` non activé : règles perdues au redémarrage.
 - Noms d'interface recopiés sans vérifier : règles qui ne correspondent à rien.
 
 ## Kit de rattrapage
 
-Le fichier `nftables.conf` complet.
+La liste des défauts 1 à 5 (sans les corrections) pour ceux qui n'en trouvent pas ; en fin de phase, le fichier corrigé complet.
 
 # Phase 3 — pfSense en coupure
 
@@ -239,6 +269,8 @@ scp config-pfsense.xml srv:/tmp/ && ssh srv 'sudo install -m 600 /tmp/config-pfs
 
 Le tableau de règles ci-dessus, à reproduire dans l'interface.
 
-# Préparation du TP3 (C10)
+# Historique des versions
 
-Vérifier pendant le C10 que chaque étudiant a le paquet WireGuard sur pfSense, le client WireGuard sur son poste, et les deux redirections VirtualBox (TCP `127.0.0.1:8080`, **UDP** `127.0.0.1:51820`). Repérer les postes sans droits administrateur : prévoir pour eux un binôme ou un poste de prêt au TP3.
+| Version | Date | Modifications |
+|--------|----------|--------------------------------------------------------------|
+| 1.0 | 02/12/2026 | Première version. |

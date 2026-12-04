@@ -253,9 +253,37 @@ Les adresses du LAN (`10.42.10.0/24`) sont privées : elles ne circulent pas sur
 
 Le NAT ne remplace pas le filtrage : il se configure dans une chaîne de type `nat`, le filtrage dans des chaînes de type `filter`.
 
-### iptables, ufw, firewalld : et nftables ?
+### De iptables à nftables
 
-`iptables` est l'ancienne interface de Netfilter : vous la croiserez dans beaucoup de documentations. **nftables** la remplace dans les distributions récentes. Des outils plus simples, comme **ufw** (Ubuntu) ou **firewalld** (Red Hat), écrivent des règles à votre place dans le noyau. Ne mélangez jamais deux de ces outils sur une même machine.
+Le filtrage de Linux a changé plusieurs fois d'outil, sans changer de principe :
+
+| Années | Outil | Ce qui change |
+|----|------|--------------------------|
+| 1996 | `ipfwadm` | premier pare-feu du noyau Linux (2.0) |
+| 1999 | `ipchains` | chaînes de règles (noyau 2.2) |
+| 2001 | **`iptables`** | **Netfilter**, le suivi de connexions et le NAT (noyau 2.4) ; vingt ans de référence |
+| 2014 | **`nftables`** | nouveau moteur `nf_tables` (noyau 3.13), devenu le défaut de Debian, Red Hat et Ubuntu |
+
+nftables remplace le **moteur** : une seule syntaxe pour IPv4, IPv6 et le reste (famille `inet`), au lieu d'une commande par famille (`iptables`, `ip6tables`…) ; des ensembles (`{ 80, 443 }`) ; un fichier complet chargé d'un coup, sans état intermédiaire. Les points d'accroche, les chaînes, les politiques et le suivi de connexions sont les mêmes.
+
+La commande `iptables` existe toujours : sous Ubuntu 26.04, c'est **`iptables-nft`**, une couche de compatibilité qui accepte l'ancienne syntaxe et écrit dans le nouveau moteur. Vieux scripts et documentations fonctionnent donc encore ; vous croiserez cette syntaxe longtemps. Pour passer de l'une à l'autre :
+
+| iptables | nftables |
+|---|---|
+| `iptables -L -n -v` | `nft list ruleset` |
+| `iptables -P INPUT DROP` | `policy drop;` dans l'en-tête de la chaîne `input` |
+| `iptables -A INPUT -p tcp --dport 22 -j ACCEPT` | `tcp dport 22 accept` |
+| `-m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT` | `ct state established,related accept` |
+| `-i enp0s8` / `-o enp0s3` | `iifname "enp0s8"` / `oifname "enp0s3"` |
+| `-t nat -A POSTROUTING -o enp0s3 -j MASQUERADE` | `oifname "enp0s3" masquerade`, dans une chaîne de type `nat` |
+| `-j LOG --log-prefix "refus: "` | `log prefix "refus: "` |
+| `iptables-save` / `iptables-restore` | `nft list ruleset` / `nft -f fichier` |
+
+```bash
+iptables-translate -A INPUT -p tcp --dport 22 -j ACCEPT   # traduit une règle iptables en syntaxe nft
+```
+
+Des outils plus simples, comme **ufw** (Ubuntu) ou **firewalld** (Red Hat), écrivent eux aussi leurs règles dans ce moteur, à votre place. Ne mélangez jamais deux de ces outils sur une même machine : ils se marchent dessus.
 
 ```bash
 sudo nft list ruleset                 # tout ce qui est chargé, avec les compteurs
@@ -321,21 +349,23 @@ Avec la section 2.0 sous les yeux, lisez le fichier chaîne par chaîne. Pour ch
 
 ## 2.4 Mettre à l'épreuve
 
-Lancez ces tests et notez pour chacun le résultat **attendu** (d'après 2.1) et le résultat **obtenu** :
+Lancez chaque test et notez dans votre journal le résultat **obtenu**. Le résultat **attendu** découle de la politique de 2.1 : tout écart est un défaut du fichier.
 
-```bash
-# depuis client
-nc -vz -w 3 9.9.9.9 22                  # SSH vers Internet
-nc -vz -w 3 10.42.10.1 22               # SSH vers gw, depuis le LAN
-ping -c 2 192.168.56.1                  # le réseau d'administration, depuis le LAN
-ping -6 -c 2 <adresse fe80:: de gw sur le LAN>%<interface>   # IPv6 (ip -6 -br address sur gw)
+| # | Où | Test | Résultat attendu |
+|-|------|------------------------|------------------------|
+| 1 | `client` | `curl -sI https://www.debian.org` | **autorisé** : première ligne `HTTP/… 200` |
+| 2 | `client` | `ping -c 2 9.9.9.9` | **autorisé** : 2 réponses |
+| 3 | `client` | `dig +short www.debian.org` | **autorisé** : des adresses IP |
+| 4 | `client` | `nc -vz -w 3 9.9.9.9 22` | **refusé** : `timed out` |
+| 5 | `client` | `nc -vz -w 3 10.42.10.1 22` | **refusé** : `timed out` (pas de SSH vers `gw` depuis le LAN) |
+| 6 | `client` | `ping -c 2 192.168.56.1` | **refusé** : 100 % de pertes (le LAN n'a rien à faire sur le réseau d'administration) |
+| 7 | `client` | `ping -6 -c 2 <fe80:: de gw>%<interface>` | **refusé** : 100 % de pertes (l'adresse `fe80::` de `gw` : `ip -6 -br address` sur `gw`) |
+| 8 | `gw` | `sudo apt update` | **fonctionne** : `gw` doit pouvoir se mettre à jour |
+| 9 | `gw` | `sudo journalctl -k --since "10 min ago"` | les tests 4 à 7 y apparaissent comme **refus journalisés** |
+| 10 | `gw` | `sudo tcpdump -ni enp0s8 icmp`, pendant le test 6 | **aucun paquet** : le ping ne doit pas sortir vers l'administration |
+| 11 | `gw` | `sudo nft -f /etc/nftables.conf` deux fois, puis `sudo nft list ruleset` | chaque règle n'apparaît **qu'une fois** |
 
-# sur gw
-sudo apt update                          # gw doit pouvoir se mettre à jour
-sudo journalctl -k --since "10 min ago" # les refus sont-ils journalisés ?
-sudo tcpdump -ni enp0s8 icmp            # pendant le ping de client vers 192.168.56.1 : quelle adresse source ?
-sudo nft -f /etc/nftables.conf; sudo nft list ruleset | grep -c 'dport 22'   # recharger deux fois…
-```
+Un résultat différent de l'attendu ? Avant de conclure, relancez le test : une connexion déjà établie peut fausser le résultat.
 
 **Trouvez au moins 6 défauts.** Pour chacun, notez dans votre journal : la ligne en cause, ce qu'elle laisse faire (ou empêche), et le test qui le prouve.
 
@@ -384,7 +414,7 @@ pfSense prend **la place et l'adresse** de `gw` dans le LAN : `10.42.10.1`. `cli
 
 | Carte VirtualBox | Réseau | Interface pfSense | Nom à lui donner | Adresse |
 |---|---|---|---|---|
-| 1 | NAT | WAN | WAN | attribuée par VirtualBox (DHCP) |
+| 1 | **Réseau NAT** (`NatNetwork`) | WAN | WAN | attribuée par VirtualBox (DHCP, `10.0.2.x`) |
 | 2 | réseau privé hôte (host-only) | LAN | **ADMIN** | `192.168.56.2/24` |
 | 3 | réseau interne `lan` | OPT1 | **POSTES** | `10.42.10.1/24` |
 
@@ -396,9 +426,9 @@ pfSense prend **la place et l'adresse** de `gw` dans le LAN : `10.42.10.1`. `cli
 <text x="500" y="192" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:600" fill="#f2a93b">pfsense</text>
 <text x="500" y="220" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:14px" fill="#f3f5f2">pare-feu d’entreprise</text>
 <line x1="500" y1="46" x2="500" y2="150" stroke="#0c3542" stroke-width="3"/>
-<text x="512" y="84" text-anchor="start" style="font-family:InterVar,sans-serif;font-size:14px" fill="#5f6f75">NAT VirtualBox</text>
+<text x="512" y="84" text-anchor="start" style="font-family:InterVar,sans-serif;font-size:14px" fill="#5f6f75">Réseau NAT VirtualBox</text>
 <text x="512" y="104" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:13px" fill="#0c3542">carte 1 · em0 · WAN</text>
-<text x="512" y="122" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600" fill="#b0700e">10.0.2.15 (DHCP)</text>
+<text x="512" y="122" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600" fill="#b0700e">10.0.2.x (DHCP)</text>
 <rect x="0" y="160" width="190" height="76" rx="4" fill="#e7eef0" stroke="#3d5f68" stroke-width="1.5"/>
 <text x="95" y="192" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:17px" fill="#0c3542">Votre poste</text>
 <text x="95" y="216" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:600" fill="#b0700e">192.168.56.1</text>
@@ -427,13 +457,40 @@ L'interface que pfSense appelle « LAN » est celle qu'il protège pour son **ad
 
 ## 3.2 Installer pfSense
 
-Créez une VM `pfsense` (type BSD, FreeBSD 64 bits, 1 Go de mémoire, disque de 8 Go) avec **trois cartes**, dans cet ordre : 1 NAT, 2 réseau privé hôte (le même que vos autres VM), 3 réseau interne `lan`. Installez pfSense depuis l'ISO fournie, puis, à la console :
+### Préparer VirtualBox
 
-- **option 1**, affectation des interfaces : WAN = carte 1 (`em0`), LAN = carte 2 (`em1`), OPT1 = carte 3 (`em2`). Pas de VLAN ;
-- **option 2**, adresses : LAN `192.168.56.2/24`, OPT1 `10.42.10.1/24`. Pour les deux : pas de passerelle, pas d'IPv6, **pas de serveur DHCP** (VirtualBox en fournit déjà un sur le réseau host-only : deux serveurs DHCP sur un même réseau se font concurrence).
+pfSense a besoin d'un **Réseau NAT** pour son WAN (avec le mode NAT simple, le WAN peut ne pas obtenir d'adresse). Vérifiez qu'il en existe un : *Fichier › Outils › Gestionnaire de réseau*, onglet **Réseaux NAT**. Sinon, *Créer* : nom `NatNetwork`, préfixe `10.0.2.0/24`, **DHCP activé**.
+
+### Créer la VM
+
+| Réglage | Valeur |
+|-------|----------------------------|
+| Nom | `pfsense` |
+| Type, version | **BSD**, **FreeBSD (64-bit)**, à choisir **dès la création** : avec un autre type, l'ISO refuse de démarrer (« CPU doesn't support long mode », ou `atpic requires a local APIC`) |
+| ISO | l'ISO fournie (amd64) ; si VirtualBox verrouille le type en détectant l'ISO, retirez-la, choisissez le type, puis remettez-la |
+| Mémoire, processeurs | 1 Go, 1 processeur |
+| Disque | VDI dynamique, **60 Go** (seule la place écrite est consommée) |
+| *Système › Carte mère* | **I/O APIC activé**, **EFI désactivé** |
+| *Réseau*, **avant le premier démarrage** | carte 1 **Réseau NAT** (`NatNetwork`) ; carte 2 **réseau privé hôte**, le même adaptateur que vos autres VM ; carte 3 **réseau interne** `lan`. Type de carte : **Intel PRO/1000** (le défaut), câble branché |
+
+Prenez un **snapshot** `vierge` avant le premier démarrage : si l'installation tourne mal, vous repartez de là.
+
+### Installer
+
+Démarrez sur l'ISO et suivez l'installateur avec les choix par défaut. L'installateur **télécharge pfSense pendant l'installation** : il lui faut **Internet**. Il configure lui-même le WAN : choisissez `em0` en **DHCP**. Si le téléchargement échoue, le WAN n'a pas d'accès : vérifiez la carte 1 (Réseau NAT, DHCP actif) et la connexion de votre poste. À la fin, **retirez l'ISO** (*Périphériques › Lecteurs optiques*, ou *Configuration › Stockage*) avant de redémarrer, sinon la VM redémarre sur l'installateur. Puis snapshot `installe`.
+
+### Configurer les interfaces à la console
+
+::: attention
+**La console pfSense est en clavier QWERTY.** Sur un clavier AZERTY, les chiffres de la rangée du haut demandent `Maj`, ou utilisez le pavé numérique ; le point (`.`) est sur la touche `;`. Relisez chaque adresse avant de valider.
+:::
+
+- **Option 1**, affectation des interfaces : pas de VLAN ; WAN = `em0`, LAN = `em1`, OPT1 = `em2`.
+- **Option 2**, adresses : LAN `192.168.56.2/24`, OPT1 `10.42.10.1/24`. Pour les deux : pas de passerelle, pas d'IPv6, **pas de serveur DHCP** (VirtualBox en fournit déjà un sur le réseau host-only : deux serveurs DHCP sur un même réseau se font concurrence). À la question « revert to HTTP », répondez non.
+- Vérifiez l'écran d'accueil de la console : WAN a une adresse `10.0.2.x`, LAN `192.168.56.2`, OPT1 `10.42.10.1`.
 
 ::: astuce
-En cas de doute sur l'ordre des cartes, comparez les adresses MAC affichées par la console pfSense avec celles de VirtualBox (*Réseau › Avancé*).
+En cas de doute sur l'ordre des cartes, comparez les adresses MAC affichées par la console pfSense avec celles de VirtualBox (*Réseau › Avancé*). WAN sans adresse ? Vérifiez que la carte 1 est bien sur le **Réseau NAT** et que son DHCP est actif, puis **option 4** (reprise de configuration du WAN) ou redémarrez.
 :::
 
 ## 3.3 Prendre la main
@@ -491,18 +548,17 @@ Les connexions déjà établies survivent aux changements de règles. Pour teste
 
 ## 4.3 Tester et observer
 
-Notez pour chaque test le résultat **attendu** et le résultat **obtenu**, comme en phase 2 :
+Lancez chaque test et notez le résultat **obtenu**, comme en phase 2 :
 
-```bash
-# depuis client (console)
-curl -sI https://www.debian.org | head -1     # web
-ping -c 2 9.9.9.9                              # ping
-dig +short www.debian.org @10.42.10.1          # DNS par pfSense
-dig +short www.debian.org @9.9.9.9             # DNS direct vers Internet
-nc -vz -w 3 9.9.9.9 22                         # SSH vers Internet
-```
-
-Depuis votre poste : l'interface web de pfSense répond-elle toujours ?
+| # | Où | Test | Résultat attendu |
+|-|------|------------------------|------------------------|
+| 1 | `client` (console) | `curl -sI https://www.debian.org` | **autorisé** : première ligne `HTTP/… 200` |
+| 2 | `client` | `ping -c 2 9.9.9.9` | **autorisé** : 2 réponses |
+| 3 | `client` | `dig +short www.debian.org @10.42.10.1` | **autorisé** : des adresses IP (DNS par pfSense) |
+| 4 | `client` | `dig +short www.debian.org @9.9.9.9` | **refusé** : `timed out` (DNS direct vers Internet) |
+| 5 | `client` | `nc -vz -w 3 9.9.9.9 22` | **refusé** : `timed out` |
+| 6 | votre poste | `https://192.168.56.2` dans le navigateur | **autorisé** : l'interface web répond toujours |
+| 7 | pfSense | *Status › System Logs › Firewall* | les tests 4 et 5 y apparaissent comme **refus** |
 
 Retrouvez chaque refus dans *Status › System Logs › Firewall*, et les connexions en cours dans *Diagnostics › States*.
 

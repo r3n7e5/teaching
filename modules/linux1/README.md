@@ -32,7 +32,7 @@ Commandes de base, droits *user / group / other*, installation de paquets, édit
 | `gw` | passerelle Linux (TP2, phases 1-2), éteinte quand pfSense la remplace (TP2, phases 3-4), puis bastion SSH en DMZ (TP3) |
 | `srv` | serveur principal de Valtorine, en zone SERVEURS : page d'état, journaux centralisés, sauvegardes |
 | `client` | poste du réseau interne, sert à tester les accès et les flux |
-| `pfsense` | pare-feu d'entreprise : au TP2 (phases 3-4), WAN, ADMIN `192.168.56.2`, POSTES `10.42.10.1` à la place de `gw` ; au TP3, ajout des zones DMZ `10.42.20.0/24` et SERVEURS `10.42.30.0/24` |
+| `pfsense` | pare-feu d'entreprise : au TP2 (phases 3-4), WAN (Réseau NAT `NatNetwork`), ADMIN `192.168.56.2`, POSTES `10.42.10.1` à la place de `gw` ; au TP3, ajout des zones DMZ `10.42.20.0/24` et SERVEURS `10.42.30.0/24` |
 | `web` | site vitrine et proxy web, en DMZ (à partir du TP3) |
 
 Univers : **Valtorine**, PME de 40 salariés ; compte partagé de départ `valtorine`. VM Linux fournies préinstallées (Ubuntu Server 26.04 LTS, installation standard, 1 Go chacune, jamais plus de 4 allumées), à télécharger **avant le jour 1** ; pfSense installé depuis l'ISO. Spécifications des images : voir le corrigé du TP1 (« Préparation des VM fournies ») ; les traces de l'enquête sont déposées sur `srv` par [`vm/prepare-srv.sh`](vm/prepare-srv.sh).

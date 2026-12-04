@@ -182,7 +182,9 @@ La liste des défauts 1 à 5 (sans les corrections) pour ceux qui n'en trouvent 
 
 ## Corrigé
 
-- VM `pfsense` : 1 Go, 8 Go de disque, cartes 1 NAT, 2 host-only (même adaptateur que les autres VM), 3 réseau interne `lan`.
+- VM `pfsense` : type BSD / FreeBSD (64-bit) dès la création, I/O APIC activé, EFI désactivé, 1 Go, disque dynamique de 60 Go, cartes 1 **Réseau NAT** (`NatNetwork`, DHCP actif), 2 host-only (même adaptateur que les autres VM), 3 réseau interne `lan`, toutes en Intel PRO/1000.
+- **WAN en Réseau NAT plutôt qu'en NAT** : au test du formateur (décembre 2026), le WAN de pfSense n'obtenait pas d'adresse en mode NAT simple ; en Réseau NAT, si. Cause non identifiée : à revoir. Conséquences : adresse WAN en `10.0.2.x` (souvent `.4`, le début de la plage DHCP du Réseau NAT), passerelle `10.0.2.1` ; au TP3, les redirections de port se règlent **sur le Réseau NAT** (*Gestionnaire de réseau › Réseaux NAT › Redirection de ports*), plus sur la carte de la VM.
+- L'installateur de pfSense CE **télécharge pfSense pendant l'installation** (vérifié par le formateur, décembre 2026) : le WAN doit avoir Internet dès cette étape. En salle, prévoir que 15 à 20 installations simultanées chargent le réseau de l'école : lancer l'installation tôt, ou la donner à faire à l'avance.
 - Console, option 1 : WAN `em0`, LAN `em1`, OPT1 `em2`, pas de VLAN. Option 2 : LAN `192.168.56.2/24`, OPT1 `10.42.10.1/24`, sans passerelle amont, sans IPv6, sans serveur DHCP ; ne pas repasser l'interface web en HTTP.
 - Assistant : nom `pfsense`, domaine `valtorine.lan`, fuseau `Europe/Paris`, WAN en DHCP, « Block RFC1918 Private Networks » **décoché** (le WAN `10.0.2.15` est privé ; laissé coché, il bloquerait plus tard tout ce qui arrive du NAT de VirtualBox, redirections de port comprises). Mot de passe `admin` changé.
 - Interfaces : LAN décrite `ADMIN`, OPT1 décrite `POSTES` (activée par l'option 2).
@@ -191,10 +193,15 @@ La liste des défauts 1 à 5 (sans les corrections) pour ceux qui n'en trouvent 
 
 - **`client` ne sort plus** : sans règle, une interface pfSense bloque tout ce qui y **entre** (refus implicite, journalisé par défaut : *Default deny rule*). Seule l'interface « LAN » native reçoit à l'installation des règles « Default allow LAN to any » : ici c'est ADMIN. POSTES (ancienne OPT1) n'a rien. Même le ping vers `10.42.10.1` échoue. Avec `gw`, la phase 2 avait écrit les autorisations ; ici, il faut les réécrire.
 - **Règles de l'onglet ADMIN** : l'anti-lockout (interface web et SSH de pfSense toujours accessibles depuis cette interface) et « Default allow LAN to any » en IPv4 et IPv6 : depuis le poste, tout est permis, y compris traverser pfSense vers Internet ou vers le LAN des postes. Anti-lockout : empêche de s'enfermer dehors par une mauvaise règle ; risque : tout ce qui est sur le réseau d'administration peut tenter d'administrer le pare-feu. Ici, le réseau d'administration ne contient que les postes des étudiants (et des VM) : acceptable, à restreindre en « pour aller plus loin ».
-- **NAT sortant** : mode automatique ; les réseaux internes (`10.42.10.0/24`, et aussi `192.168.56.0/24`) sont traduits vers l'adresse du WAN, `10.0.2.15`. C'est le `masquerade` du `nftables.conf`.
+- **NAT sortant** : mode automatique ; les réseaux internes (`10.42.10.0/24`, et aussi `192.168.56.0/24`) sont traduits vers l'adresse du WAN (`10.0.2.x`, celle qu'affiche la console). C'est le `masquerade` du `nftables.conf`.
 
 ## Pièges fréquents
 
+- **Type de VM 32 bits** ou autre que FreeBSD (64-bit) : « CPU doesn't support long mode » au démarrage de l'ISO. Corriger : `VBoxManage modifyvm pfsense --ostype FreeBSD_64`.
+- **I/O APIC désactivé** : `panic: running without device atpic requires a local APIC`. Corriger : `--ioapic on`.
+- **ISO laissée dans le lecteur** : la VM redémarre sur l'installateur.
+- **Clavier QWERTY à la console** : adresses mal saisies (chiffres sans `Maj` sur AZERTY). Relire l'écran d'accueil de la console.
+- **WAN sans adresse** : carte 1 en NAT simple, ou Réseau NAT sans DHCP. Symptôme à l'installation : le téléchargement échoue.
 - **`gw` encore allumée** : deux machines en `10.42.10.1` sur le réseau `lan` ; conflit d'adresses, comportement aléatoire.
 - **Cartes dans le désordre** (`em1` / `em2` inversées) : l'interface web n'est pas sur le réseau host-only. Vérifier avec les adresses MAC.
 - **Serveur DHCP de pfSense laissé actif sur ADMIN** : concurrence avec celui de VirtualBox sur le réseau host-only, les autres VM peuvent recevoir une adresse de pfSense.

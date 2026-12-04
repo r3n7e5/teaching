@@ -19,8 +19,8 @@ Chaque VM a jusqu'à 4 cartes réseau (*Configuration › Réseau*), chacune bra
 
 | Mode | VM → Internet | Poste → VM | VM ↔ VM | Dans le module |
 |----------------------|---------|----------------------|------------------------|--------------------------------------|
-| **NAT** | oui | redirection de port | non | accès Internet ; WAN de pfSense |
-| **Réseau NAT** | oui | redirection de port | même réseau NAT | non utilisé |
+| **NAT** | oui | redirection de port | non | accès Internet des VM Ubuntu |
+| **Réseau NAT** | oui | redirection de port (réglée sur le réseau) | même réseau NAT | WAN de pfSense (`NatNetwork`, `10.0.2.0/24`) |
 | **Réseau privé hôte** (host-only) | non | oui | oui | réseau d'administration `192.168.56.0/24` |
 | **Réseau interne** | non | non | si **même nom** | `lan`, `dmz`, `serveurs` |
 | **Accès par pont** | oui | oui | **tout le réseau de l'école** | **jamais** : VM exposées à tous |
@@ -43,7 +43,7 @@ Les adresses sont **fixes** (netplan), sauf la carte NAT, configurée en DHCP.
 | `srv` | 1-2 | NAT, host-only `.20` | *éteint* | *éteint* |
 | `client` | 1 | NAT | interne `lan` `10.42.10.30` | interne `lan` `10.42.10.30` |
 | | 2 | host-only `.30` | désactivée | désactivée |
-| `pfsense` | 1 | — | — | NAT (WAN) |
+| `pfsense` | 1 | — | — | **Réseau NAT** `NatNetwork` (WAN) |
 | | 2 | — | — | host-only `192.168.56.2` (ADMIN) |
 | | 3 | — | — | interne `lan` `10.42.10.1` (POSTES) |
 
@@ -139,6 +139,9 @@ VBoxManage export gw client pfsense -o valtorine-tp2.ova
 | « VT-x/AMD-V not available » | virtualisation désactivée dans le BIOS/UEFI du poste |
 | Clavier en QWERTY dans la console | `sudo loadkeys fr` ; durablement : `sudo dpkg-reconfigure keyboard-configuration` |
 | La souris reste prisonnière de la console | touche hôte : **Ctrl droit** par défaut |
+| pfSense : « CPU doesn't support long mode » | VM créée avec un autre type que **BSD / FreeBSD (64-bit)** : `VBoxManage modifyvm pfsense --ostype FreeBSD_64` |
+| pfSense : `atpic requires a local APIC` | I/O APIC désactivé : *Système › Carte mère*, ou `VBoxManage modifyvm pfsense --ioapic on` |
+| pfSense : le WAN n'obtient pas d'adresse | carte 1 en NAT simple : passez-la en **Réseau NAT** (`NatNetwork`, DHCP actif) |
 | Mac à puce Apple | VirtualBox n'y fait tourner que des systèmes ARM : pfSense (x86) impossible. Voir le formateur dès le jour 1 |
 | Impossible d'importer ou de démarrer les 4 VM | mémoire insuffisante : 4 VM × 1 Go, plus le système du poste ; fermez le reste |
 | Le fichier `.vdi` ne diminue pas après avoir supprimé des fichiers | disque dynamique : `fstrim` avec *discard*, ou zéros puis `--compact` (section « Disques ») ; vieux snapshots à supprimer |

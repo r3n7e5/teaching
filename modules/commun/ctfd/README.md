@@ -80,7 +80,7 @@ Choix retenu pour l'instant : **CTFd**.
 | 11 | 3.2 | Adresse de l'interface LAN de pfSense juste après l'installation, avant l'option 2 | `192.168.1.1` | valeur observée | 25 |
 | 12 | 3.4 | Pourquoi `client` ne sort plus, sans aucune règle écrite ? | lettre | QCM | 75 |
 | 13 | 3.4 | Ports ouverts par la règle « anti-lockout » de l'interface ADMIN | `80,443` (variantes) | valeur observée | 75 |
-| 14 | 3.4 | Adresse vers laquelle le NAT sortant traduit le LAN | `10.0.2.15` | valeur observée | 75 |
+| 14 | 3.4 | Adresse vers laquelle le NAT sortant traduit le LAN | adresse WAN de pfSense (`10.0.2.x`, Réseau NAT) : drapeau par expression régulière | valeur observée | 75 |
 | 15 | 4.3 | Résultat de `dig +short www.debian.org @9.9.9.9` depuis `client`, politique appliquée | `timed out` (variantes : délai dépassé) | valeur observée | 100 |
 | 16 | 4.3 | Deux postes du LAN se parlent-ils à travers pfSense ? | `non` | réponse courte | 75 |
 | 17 | 4.4 | Ordre d'évaluation des règles d'une interface pfSense | lettre | QCM | 50 |

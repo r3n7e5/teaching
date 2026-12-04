@@ -785,7 +785,7 @@ Faire comparer avec la diapo suivante (la cible) : « qu'est-ce qui va changer ?
 Topologie finale. Trois zones derrière pfSense : on ne met pas le site public (DMZ) sur la même machine que les journaux et les sauvegardes (SERVEURS) : un site compromis ne doit pas donner accès aux traces ni aux copies de secours.
 Le bastion gw est en DMZ, avec les autres points d'entrée, et garde une patte dans l'administration ; il ne route pas : pour atteindre srv (SERVEURS) ou client (LAN), ses connexions traversent pfSense, filtrées et journalisées. Dans la DMZ, web peut le joindre directement : le filtrage nftables local de gw n'accepte SSH que depuis l'administration et le VPN (défense en couches).
 Idéal en entreprise : une zone d'administration dédiée derrière pfSense (5e carte réseau, configurable seulement avec VBoxManage) : en bonus ou l'an prochain.
-Elle se construit au fil des TP : TP1 deux serveurs sur un seul réseau ; TP2 LAN, nftables, puis pfSense et les zones ; TP3 site publié, proxy, VPN ; TP4 journaux centralisés.
+Elle se construit au fil des TP : TP1 deux serveurs sur un seul réseau ; TP2 LAN, nftables, puis pfSense à la place de la passerelle ; TP3 zones DMZ et SERVEURS, site publié, proxy, VPN ; TP4 journaux centralisés.
 -->
 
 ---
@@ -798,7 +798,7 @@ Cinq VM au total, **jamais plus de quatre allumées** en même temps (≈ 1 Go c
 |---|---|
 | **TP1** Premier jour chez Valtorine | `gw` · `srv` |
 | **TP2** phases 1-2 : passerelle nftables | `gw` · `client` |
-| **TP2** phases 3-4 : pfSense | `pfsense` · `gw` · `srv` · `client` |
+| **TP2** phases 3-4 : pfSense | `pfsense` · `client` |
 | **TP3** pfSense en entreprise | `pfsense` · `gw` · `web` · `client` |
 | **TP4** Observer et tracer | `pfsense` · `gw` · `srv` · `web` |
 
@@ -827,7 +827,7 @@ Les responsabilités de l'admin, et où vous les travaillez :
 | TP | Thème | Jalons |
 |---|---|---|
 | **TP1** Premier jour chez Valtorine | Enquête, comptes, SSH et bastion, systemd | J1 · J2 · J3 |
-| **TP2** Réseau et filtrage | Routage, nftables, puis pfSense avec LAN et DMZ | J4 · J5 |
+| **TP2** Réseau et filtrage | Routage, nftables, puis pfSense à la place de la passerelle | J4 · J5 |
 | **TP3** pfSense en entreprise | Site publié en DMZ, proxy, VPN WireGuard | J6 |
 | **TP4** Observer et tracer | Journaux centralisés, fail2ban, auditd | J7 · J8 |
 | *Bonus* | Stockage (LVM) et sauvegarde (restic) | — |

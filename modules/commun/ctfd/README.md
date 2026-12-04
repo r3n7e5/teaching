@@ -77,16 +77,16 @@ Choix retenu pour l'instant : **CTFd**.
 | 8 | 2.3 | Entre `masquerade` et `snat`, lequel prend l'adresse de l'interface au passage ? | `masquerade` | réponse courte | 50 |
 | 9 | 2.3 | Pourquoi `iptables -L` ne montre pas vos règles | lettre | QCM | 50 |
 | 10 | 2.3 | Commande qui affiche tout le jeu de règles | `nft list ruleset` (avec ou sans `sudo`) | réponse courte | 25 |
-| 11 | 3.2 | Adresse LAN de pfSense après l'installation | `192.168.1.1` | valeur observée | 25 |
-| 12 | 3.3 | Pourquoi le bastion ne doit pas router | lettre | QCM | 75 |
-| 13 | 3.4 | Ports ouverts par la règle « anti-lockout » du LAN | `80,443` (variantes) | valeur observée | 75 |
-| 14 | 3.4 | Pourquoi `client` sort sans règle et pas `srv` | lettre | QCM | 75 |
-| 15 | 4.3 | Adresse source de la connexion SSH bastion → `srv` dans les états de pfSense | `10.42.20.10` | valeur observée | 100 |
-| 16 | 4.3 | Le trafic `web` ↔ `gw` (tous deux en DMZ) passe-t-il par pfSense ? | `non` | réponse courte | 75 |
+| 11 | 3.2 | Adresse de l'interface LAN de pfSense juste après l'installation, avant l'option 2 | `192.168.1.1` | valeur observée | 25 |
+| 12 | 3.4 | Pourquoi `client` ne sort plus, sans aucune règle écrite ? | lettre | QCM | 75 |
+| 13 | 3.4 | Ports ouverts par la règle « anti-lockout » de l'interface ADMIN | `80,443` (variantes) | valeur observée | 75 |
+| 14 | 3.4 | Adresse vers laquelle le NAT sortant traduit le LAN | `10.0.2.15` | valeur observée | 75 |
+| 15 | 4.3 | Résultat de `dig +short www.debian.org @9.9.9.9` depuis `client`, politique appliquée | `timed out` (variantes : délai dépassé) | valeur observée | 100 |
+| 16 | 4.3 | Deux postes du LAN se parlent-ils à travers pfSense ? | `non` | réponse courte | 75 |
 | 17 | 4.4 | Ordre d'évaluation des règles d'une interface pfSense | lettre | QCM | 50 |
 | 18 | 4.5 | Ce que `config.xml` contient de sensible (plusieurs réponses) | lettres | QCM | 75 |
 
-Indicateurs de progression les plus fiables : **4, 6 et 15** (routage sans NAT, NAT, pfSense avec le bastion).
+Indicateurs de progression les plus fiables : **4, 6 et 15** (routage sans NAT, NAT, politique pfSense appliquée). Les drapeaux de la phase 2 (7 à 10) sont à renuméroter selon la nouvelle phase 2 (reprise du pare-feu du prestataire) ; on peut y ajouter un drapeau par défaut trouvé (ex. « famille de table qui laisse passer IPv6 » : `ip`).
 
 # Reverse
 

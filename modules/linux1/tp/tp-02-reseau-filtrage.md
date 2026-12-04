@@ -8,12 +8,12 @@ numerotation: false
 ::: objectifs
 - Lire et configurer le réseau d'une machine Linux : adresses, routes, ports en écoute.
 - Faire de `gw` une passerelle : routage, NAT, et **reprendre un pare-feu nftables** hérité : le lire, le mettre à l'épreuve, le corriger.
-- Remplacer la passerelle par un pare-feu d'entreprise, **pfSense**, qui sépare trois zones : LAN, DMZ et SERVEURS.
+- Remplacer la passerelle par un pare-feu d'entreprise, **pfSense**, et l'administrer depuis le réseau d'administration.
 - Comprendre ce que l'interface de pfSense fait sous le capot, en appliquant **la même politique** des deux façons.
 :::
 
 ::: prerequis
-TP1 terminé (jalons J1 à J3). Les VM `gw`, `srv` et `client` (Ubuntu Server 26.04 LTS) importées, et la console VirtualBox disponible : vous allez couper des connexions réseau.
+TP1 terminé (jalons J1 à J3). Les VM `gw` et `client` (Ubuntu Server 26.04 LTS) importées, et la console VirtualBox disponible : vous allez couper des connexions réseau. **Jamais plus de deux VM allumées** dans ce TP ; `srv` reste éteint.
 :::
 
 # Contexte
@@ -21,9 +21,9 @@ TP1 terminé (jalons J1 à J3). Les VM `gw`, `srv` et `client` (Ubuntu Server 26
 Le TP1 l'a montré : chez Valtorine, le bastion protège SSH, mais **rien ne filtre le reste**. Le port 4444 était ouvert à tous, et tout le monde est encore sur le même réseau. La direction veut :
 
 1. un **réseau interne** pour les postes des salariés, qui ne sort sur Internet que pour le web et le DNS ;
-2. puis un **vrai pare-feu** qui sépare les postes (LAN), les points d'entrée (DMZ) et les serveurs internes (SERVEURS).
+2. puis un **vrai pare-feu d'entreprise** à la place de cette passerelle.
 
-Vous construisez d'abord la passerelle à la main sous Linux, pour comprendre le mécanisme, puis vous la remplacez par pfSense : la topologie cible vue en introduction.
+Vous construisez d'abord la passerelle à la main sous Linux, pour comprendre le mécanisme, puis vous la remplacez par pfSense, avec **la même politique**. C'est la première étape vers la topologie cible vue en introduction : la séparation en zones (DMZ, serveurs) viendra ensuite.
 
 ::: info
 Avant toute modification réseau ou de filtrage : **gardez la console VirtualBox de la machine ouverte**. Une erreur de règle coupe votre session SSH, pas la console. Le mémo VirtualBox donne l'état de chaque carte réseau, à chaque étape.
@@ -31,7 +31,7 @@ Avant toute modification réseau ou de filtrage : **gardez la console VirtualBox
 
 # Phase 1 — Réseau et routage [1h30]{.points}
 
-VM allumées : `gw` et `client`. `srv` peut rester éteint jusqu'à la phase 3.
+VM allumées : `gw` et `client`.
 
 ## 1.1 Lire le réseau
 
@@ -58,6 +58,43 @@ Plan d'adressage de cette phase :
 | Administration | host-only (existant) | `192.168.56.0/24` : poste `.1`, `gw` `.10` |
 | LAN | réseau interne `lan` | `10.42.10.0/24` : `gw` `.1`, `client` `.30` |
 | Internet | NAT (existant) | adresse attribuée par VirtualBox |
+
+La configuration à obtenir à la fin de cette phase, valable aussi pour la phase 2 :
+
+<div class="schema-reseau">
+<svg viewBox="0 0 1000 390" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schéma réseau : poste, gw, client, Internet">
+<rect x="400" y="0" width="200" height="46" rx="23" fill="#fff" stroke="#5f6f75" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="500" y="29" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:18px" fill="#5f6f75">Internet</text>
+<rect x="380" y="150" width="240" height="96" rx="4" fill="#0c3542"/>
+<text x="500" y="192" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:600" fill="#f2a93b">gw</text>
+<text x="500" y="220" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:14px" fill="#f3f5f2">routeur et pare-feu Linux</text>
+<line x1="500" y1="46" x2="500" y2="150" stroke="#0c3542" stroke-width="3"/>
+<text x="512" y="84" text-anchor="start" style="font-family:InterVar,sans-serif;font-size:14px" fill="#5f6f75">NAT VirtualBox</text>
+<text x="512" y="104" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:13px" fill="#0c3542">carte 1 · enp0s3</text>
+<text x="512" y="122" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600" fill="#b0700e">10.0.2.15 (DHCP)</text>
+<rect x="0" y="160" width="190" height="76" rx="4" fill="#e7eef0" stroke="#3d5f68" stroke-width="1.5"/>
+<text x="95" y="192" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:17px" fill="#0c3542">Votre poste</text>
+<text x="95" y="216" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:600" fill="#b0700e">192.168.56.1</text>
+<line x1="190" y1="198" x2="380" y2="198" stroke="#0c3542" stroke-width="3"/>
+<text x="285" y="186" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:14px" fill="#5f6f75">host-only</text>
+<text x="285" y="222" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:13px" fill="#0c3542">192.168.56.0/24</text>
+<text x="372" y="260" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-size:13px" fill="#0c3542">carte 2 · enp0s8</text>
+<text x="372" y="278" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600" fill="#b0700e">192.168.56.10</text>
+<rect x="810" y="160" width="190" height="76" rx="4" fill="#fff" stroke="#0c3542" stroke-width="1.5"/>
+<text x="905" y="192" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:600" fill="#0c3542">client</text>
+<text x="905" y="216" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:600" fill="#b0700e">10.42.10.30</text>
+<line x1="620" y1="198" x2="810" y2="198" stroke="#0c3542" stroke-width="3"/>
+<text x="715" y="186" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:14px" fill="#5f6f75">réseau interne « lan »</text>
+<text x="715" y="222" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:13px" fill="#0c3542">10.42.10.0/24</text>
+<text x="628" y="260" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:13px" fill="#0c3542">carte 3 · enp0s9</text>
+<text x="628" y="278" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600" fill="#b0700e">10.42.10.1</text>
+<text x="905" y="258" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:13px" fill="#5f6f75">passerelle 10.42.10.1</text>
+<rect x="380" y="296" width="240" height="64" rx="4" fill="#fff" stroke="#d6dfe1" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="500" y="322" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:600" fill="#5f6f75">srv</text>
+<text x="500" y="344" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">éteint pendant tout le TP2</text>
+<text x="0" y="384" text-anchor="start" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">Seules les VM allumées sont dessinées.</text>
+</svg>
+</div>
 
 Dans VirtualBox :
 
@@ -89,7 +126,7 @@ sudo tcpdump -ni <interface-NAT> icmp
 ❓ Le paquet sort-il de `gw` ? Avec quelle adresse source ? Pourquoi la réponse ne revient-elle jamais ?
 
 ::: astuce
-**Pour aller plus loin** : comparez `ss -tulpn` sur `gw`, `srv` et `client`, et dressez la liste des services exposés par machine. Lesquels n'ont aucune raison d'écouter sur le réseau ?
+**Pour aller plus loin** : comparez `ss -tulpn` sur `gw` et `client` (et sur `srv`, relevé au TP1), et dressez la liste des services exposés par machine. Lesquels n'ont aucune raison d'écouter sur le réseau ?
 :::
 
 # Phase 2 — Filtrer avec nftables [1h30]{.points}
@@ -104,27 +141,58 @@ sudo tcpdump -ni <interface-NAT> icmp
 |---|---|---|
 | **Filtrage sans état** | chaque paquet isolément : adresses, protocole, ports | listes de contrôle d'un routeur |
 | **Filtrage avec état** | en plus, la **connexion** à laquelle le paquet appartient | **nftables**, **pfSense** (ce TP) |
-| **Applicatif** | le contenu : URL, en-têtes HTTP… | proxy **Squid** (TP3), pare-feu applicatif web |
+| **Applicatif** | le contenu : URL, en-têtes HTTP… | proxy **Squid**, pare-feu applicatif web |
 
 ### Netfilter : où passent les paquets
 
 Le filtrage de Linux se fait **dans le noyau**, par **Netfilter**. Un paquet traverse des **points d'accroche** (*hooks*), et à chacun on peut attacher des règles :
 
-```text
- entrée                    décision de routage
- carte --> PREROUTING --> [ ce paquet est-il pour moi ? ]
-           (DNAT)                |                  |
-                                oui                non
-                                 v                  v
-                               INPUT             FORWARD  (si le routage
-                                 v                  |      est activé)
-                          processus local           |
-                                 v                  |
-                              OUTPUT                |
-                                 v                  v
- carte <-- POSTROUTING <---------+------------------+
- sortie    (SNAT, masquerade)
-```
+<div class="schema-netfilter">
+<svg viewBox="-4 0 1008 335" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Points d'accroche de Netfilter : PREROUTING, décision de routage, puis FORWARD ou INPUT, OUTPUT, POSTROUTING">
+<line x1="105" y1="72.0" x2="138" y2="72.0" stroke="#0c3542" stroke-width="3"/><polygon points="138,72.0 126,65.0 126,79.0" fill="#0c3542"/>
+<line x1="290" y1="72.0" x2="323" y2="72.0" stroke="#0c3542" stroke-width="3"/><polygon points="323,72.0 311,65.0 311,79.0" fill="#0c3542"/>
+<line x1="485" y1="72.0" x2="518" y2="72.0" stroke="#b0700e" stroke-width="3"/><polygon points="518,72.0 506,65.0 506,79.0" fill="#b0700e"/>
+<line x1="670" y1="72.0" x2="703" y2="72.0" stroke="#b0700e" stroke-width="3"/><polygon points="703,72.0 691,65.0 691,79.0" fill="#b0700e"/>
+<line x1="865" y1="72.0" x2="898" y2="72.0" stroke="#0c3542" stroke-width="3"/><polygon points="898,72.0 886,65.0 886,79.0" fill="#0c3542"/>
+<text x="502.5" y="30" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:14px;font-weight:600" fill="#b0700e">non</text>
+<line x1="405.0" y1="130" x2="405.0" y2="203" stroke="#0c3542" stroke-width="3"/><polygon points="405.0,203 398.0,191 412.0,191" fill="#0c3542"/>
+<text x="415.0" y="152" style="font-family:InterVar,sans-serif;font-size:14px;font-weight:600" fill="#0c3542">oui</text>
+<line x1="485" y1="237.0" x2="518" y2="237.0" stroke="#0c3542" stroke-width="3"/><polygon points="518,237.0 506,230.0 506,244.0" fill="#0c3542"/>
+<line x1="670" y1="237.0" x2="703" y2="237.0" stroke="#0c3542" stroke-width="3"/><polygon points="703,237.0 691,230.0 691,244.0" fill="#0c3542"/>
+<line x1="785.0" y1="205" x2="785.0" y2="132" stroke="#0c3542" stroke-width="3"/><polygon points="785.0,132 778.0,144 792.0,144" fill="#0c3542"/>
+<rect x="0" y="40" width="105" height="64" rx="4" fill="#fff" stroke="#3d5f68" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="52.5" y="68" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:16px" fill="#0c3542">Carte</text>
+<text x="52.5" y="88" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">entrée</text>
+<rect x="140" y="40" width="150" height="64" rx="4" fill="#0c3542"/>
+<text x="215.0" y="80" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:700" fill="#f2a93b">PREROUTING</text>
+<text x="215.0" y="126" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:14px" fill="#5f6f75">DNAT (redirection de port)</text>
+<rect x="325" y="40" width="160" height="64" rx="32" fill="#fdf1dd" stroke="#b0700e" stroke-width="2"/>
+<text x="405.0" y="67" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:17px" fill="#0c3542">Routage</text>
+<text x="405.0" y="88" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">pour cette machine ?</text>
+<rect x="520" y="40" width="150" height="64" rx="4" fill="#0c3542"/>
+<text x="595.0" y="80" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:700" fill="#f2a93b">FORWARD</text>
+<text x="595.0" y="126" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:14px" fill="#5f6f75">traverse : client → Internet</text>
+<rect x="705" y="40" width="160" height="64" rx="4" fill="#0c3542"/>
+<text x="785.0" y="80" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:700" fill="#f2a93b">POSTROUTING</text>
+<text x="785.0" y="126" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:14px" fill="#5f6f75">SNAT, masquerade</text>
+<rect x="900" y="40" width="100" height="64" rx="4" fill="#fff" stroke="#3d5f68" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="950.0" y="68" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:16px" fill="#0c3542">Carte</text>
+<text x="950.0" y="88" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">sortie</text>
+<rect x="325" y="205" width="160" height="64" rx="4" fill="#0c3542"/>
+<text x="405.0" y="245" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:700" fill="#f2a93b">INPUT</text>
+<text x="405.0" y="291" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:14px" fill="#5f6f75">pour gw : SSH vers gw</text>
+<rect x="520" y="205" width="150" height="64" rx="4" fill="#e7eef0" stroke="#3d5f68" stroke-width="1.5"/>
+<text x="595.0" y="233" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:16px" fill="#0c3542">Processus</text>
+<text x="595.0" y="253" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">sshd, apt…</text>
+<rect x="705" y="205" width="160" height="64" rx="4" fill="#0c3542"/>
+<text x="785.0" y="245" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:700" fill="#f2a93b">OUTPUT</text>
+<text x="785.0" y="291" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:14px" fill="#5f6f75">émis par gw : apt update</text>
+<line x1="0" y1="322" x2="34" y2="322" stroke="#b0700e" stroke-width="3"/>
+<text x="42" y="327" style="font-family:InterVar,sans-serif;font-size:14px" fill="#0c3542">trafic qui <tspan font-weight="600">traverse</tspan> la machine (routeur)</text>
+<line x1="420" y1="322" x2="454" y2="322" stroke="#0c3542" stroke-width="3"/>
+<text x="462" y="327" style="font-family:InterVar,sans-serif;font-size:14px" fill="#0c3542">trafic <tspan font-weight="600">destiné à</tspan> la machine ou <tspan font-weight="600">émis par</tspan> elle</text>
+</svg>
+</div>
 
 | Le paquet… | Point d'accroche | Exemple dans ce TP |
 |---|---|---|
@@ -181,7 +249,7 @@ On autorise donc le **premier paquet** des flux voulus, et une règle unique lai
 
 ### La traduction d'adresses (NAT)
 
-Les adresses du LAN (`10.42.10.0/24`) sont privées : elles ne circulent pas sur Internet. Pour qu'un poste du LAN sorte, la passerelle **remplace l'adresse source** par la sienne en sortie (point `postrouting`) et note la correspondance pour rendre la réponse au bon poste : c'est la **traduction d'adresse source** (SNAT), dont `masquerade` est une forme. L'inverse, **changer la destination** à l'arrivée (point `prerouting`), sert à publier un service interne : redirection de port, ou DNAT (au TP3, avec pfSense).
+Les adresses du LAN (`10.42.10.0/24`) sont privées : elles ne circulent pas sur Internet. Pour qu'un poste du LAN sorte, la passerelle **remplace l'adresse source** par la sienne en sortie (point `postrouting`) et note la correspondance pour rendre la réponse au bon poste : c'est la **traduction d'adresse source** (SNAT), dont `masquerade` est une forme. L'inverse, **changer la destination** à l'arrivée (point `prerouting`), sert à publier un service interne : redirection de port, ou DNAT.
 
 Le NAT ne remplace pas le filtrage : il se configure dans une chaîne de type `nat`, le filtrage dans des chaînes de type `filter`.
 
@@ -211,7 +279,7 @@ Avant de lire ou d'écrire une règle, on écrit la **politique** :
 
 ## 2.2 Le pare-feu du prestataire
 
-Avant de partir, InfoGérance Express vous a envoyé par mail « le pare-feu de la passerelle, testé, OK pour la prod ». Il est dans votre archive : `tp/fichiers/tp-02/nftables-prestataire.conf`. Son en-tête raconte comment il a été écrit : le prestataire a demandé à un assistant IA de le générer, puis l'a appliqué sans le relire.
+Avant de partir, InfoGérance Express a laissé « le pare-feu de la passerelle, prêt à appliquer ». Il est dans votre archive : `tp/fichiers/tp-02/nftables-prestataire.conf`. Son en-tête raconte comment il a été écrit : le prestataire a demandé à un assistant IA de le générer.
 
 ```text
 « Écris-moi un fichier nftables pour ma passerelle Ubuntu : le réseau 10.42.10.0/24
@@ -283,7 +351,7 @@ Appliquez avec le filet de sécurité, relancez **tous** les tests de 2.4 : chaq
 
 ❓ Que montre `sudo iptables -L` ? Pourquoi ne voit-on pas vos règles ?
 
-❓ Le prestataire avait « testé : le client va sur Internet, le SSH fonctionne ». Pourquoi ces deux tests ne prouvaient-ils rien sur la sécurité ? Qu'est-ce qu'un bon test de pare-feu ?
+❓ Avec le fichier du prestataire, `client` allait sur Internet et SSH vers `gw` fonctionnait. Pourquoi ces deux constats ne prouvaient-ils rien sur la sécurité ? Qu'est-ce qu'un bon test de pare-feu ?
 
 ::: encadre
 **Jalon J4 · Passerelle Linux** — à valider avec le formateur
@@ -302,85 +370,120 @@ Appliquez avec le filet de sécurité, relancez **tous** les tests de 2.4 : chaq
 - Limitez le ping entrant (`limit rate`), regroupez les ports dans un ensemble nommé (`set`).
 :::
 
-# Phase 3 — pfSense en coupure [1h30]{.points}
+# Phase 3 — pfSense remplace la passerelle [1h30]{.points}
 
-VM allumées : `pfsense`, `gw`, `srv` et `client` (4 × 1 Go).
+VM allumées : `pfsense` et `client`. **`gw` est éteinte.**
 
 ::: attention
-**Avant toute modification, prenez un snapshot de `gw`** (*Machine › Prendre un instantané*, nom : `passerelle-nftables`), VM éteinte de préférence. Il garde votre passerelle Linux de la phase 2, validée au jalon J4 : vous pourrez y revenir si la bascule vers pfSense tourne mal, et retrouver votre `nftables.conf` pour la comparaison de l'étape 4.4. Faites de même pour `srv`, qui change aussi de réseau.
+**Avant tout, prenez un snapshot de `gw`** (*Machine › Prendre un instantané*, nom : `passerelle-nftables`), puis éteignez-la. Il garde votre passerelle Linux de la phase 2, validée au jalon J4 : vous pourrez y revenir si la bascule tourne mal, et retrouver votre `nftables.conf` pour la comparaison de l'étape 4.4. Copiez aussi ce fichier dans votre journal.
 :::
 
 ## 3.1 La nouvelle topologie
 
-pfSense devient le pare-feu de Valtorine. `gw` devient le **bastion**, en DMZ, avec les points d'entrée. `srv` rejoint la zone **SERVEURS**, à l'abri :
+pfSense prend **la place et l'adresse** de `gw` dans le LAN : `10.42.10.1`. `client` n'a rien à changer, sa passerelle est la même. pfSense a trois cartes, chacune dans une **interface** :
 
-| Machine | Administration (host-only) | LAN `10.42.10.0/24` | DMZ `10.42.20.0/24` | SERVEURS `10.42.30.0/24` | WAN |
-|---|---|---|---|---|---|
-| `pfsense` | — | `.1` | `.1` | `.1` | NAT VirtualBox |
-| `gw` (bastion) | `192.168.56.10` | `.10` *(provisoire)* | `.10` | — | — |
-| `srv` | — | — | — | `.20` | — |
-| `client` | — | `.30` | — | — | — |
+| Carte VirtualBox | Réseau | Interface pfSense | Nom à lui donner | Adresse |
+|---|---|---|---|---|
+| 1 | NAT | WAN | WAN | attribuée par VirtualBox (DHCP) |
+| 2 | réseau privé hôte (host-only) | LAN | **ADMIN** | `192.168.56.2/24` |
+| 3 | réseau interne `lan` | OPT1 | **POSTES** | `10.42.10.1/24` |
 
-Le bastion **ne route plus rien** : pour joindre `srv` ou `client`, ses connexions traversent pfSense. Sa patte dans le LAN ne sert qu'à atteindre l'interface web de pfSense ; vous la retirerez en phase 4.
+<div class="schema-reseau">
+<svg viewBox="0 0 1000 390" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schéma réseau : poste, pfsense, client, Internet">
+<rect x="400" y="0" width="200" height="46" rx="23" fill="#fff" stroke="#5f6f75" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="500" y="29" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:18px" fill="#5f6f75">Internet</text>
+<rect x="380" y="150" width="240" height="96" rx="4" fill="#0c3542"/>
+<text x="500" y="192" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:600" fill="#f2a93b">pfsense</text>
+<text x="500" y="220" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:14px" fill="#f3f5f2">pare-feu d’entreprise</text>
+<line x1="500" y1="46" x2="500" y2="150" stroke="#0c3542" stroke-width="3"/>
+<text x="512" y="84" text-anchor="start" style="font-family:InterVar,sans-serif;font-size:14px" fill="#5f6f75">NAT VirtualBox</text>
+<text x="512" y="104" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:13px" fill="#0c3542">carte 1 · em0 · WAN</text>
+<text x="512" y="122" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600" fill="#b0700e">10.0.2.15 (DHCP)</text>
+<rect x="0" y="160" width="190" height="76" rx="4" fill="#e7eef0" stroke="#3d5f68" stroke-width="1.5"/>
+<text x="95" y="192" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:17px" fill="#0c3542">Votre poste</text>
+<text x="95" y="216" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:600" fill="#b0700e">192.168.56.1</text>
+<line x1="190" y1="198" x2="380" y2="198" stroke="#0c3542" stroke-width="3"/>
+<text x="285" y="186" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:14px" fill="#5f6f75">host-only</text>
+<text x="285" y="222" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:13px" fill="#0c3542">192.168.56.0/24</text>
+<text x="372" y="260" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-size:13px" fill="#0c3542">carte 2 · em1 · ADMIN</text>
+<text x="372" y="278" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600" fill="#b0700e">192.168.56.2</text>
+<rect x="810" y="160" width="190" height="76" rx="4" fill="#fff" stroke="#0c3542" stroke-width="1.5"/>
+<text x="905" y="192" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:600" fill="#0c3542">client</text>
+<text x="905" y="216" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:600" fill="#b0700e">10.42.10.30</text>
+<line x1="620" y1="198" x2="810" y2="198" stroke="#0c3542" stroke-width="3"/>
+<text x="715" y="186" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:14px" fill="#5f6f75">réseau interne « lan »</text>
+<text x="715" y="222" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:13px" fill="#0c3542">10.42.10.0/24</text>
+<text x="628" y="260" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:13px" fill="#0c3542">carte 3 · em2 · POSTES</text>
+<text x="628" y="278" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600" fill="#b0700e">10.42.10.1</text>
+<text x="905" y="258" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:13px" fill="#5f6f75">passerelle 10.42.10.1</text>
+<rect x="380" y="296" width="240" height="64" rx="4" fill="#fff" stroke="#d6dfe1" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="500" y="322" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:600" fill="#5f6f75">gw</text>
+<text x="500" y="344" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">éteinte · snapshot passerelle-nftables</text>
+<text x="0" y="384" text-anchor="start" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">Seules les VM allumées sont dessinées.</text>
+</svg>
+</div>
+
+L'interface que pfSense appelle « LAN » est celle qu'il protège pour son **administration** : son interface web n'y est jamais bloquée (règle « anti-lockout »). Vous la branchez donc sur le réseau d'administration, et vous l'administrerez **depuis votre poste**. Les postes des salariés sont sur l'interface POSTES.
 
 ## 3.2 Installer pfSense
 
-Créez une VM `pfsense` (type BSD, FreeBSD 64 bits, 1 Go de mémoire, disque de 8 Go) avec quatre cartes : 1 NAT, 2 réseau interne `lan`, 3 réseau interne `dmz`, 4 réseau interne `serveurs`. Installez pfSense depuis l'ISO fournie, puis, à la console :
+Créez une VM `pfsense` (type BSD, FreeBSD 64 bits, 1 Go de mémoire, disque de 8 Go) avec **trois cartes**, dans cet ordre : 1 NAT, 2 réseau privé hôte (le même que vos autres VM), 3 réseau interne `lan`. Installez pfSense depuis l'ISO fournie, puis, à la console :
 
-- affectez les interfaces : WAN = carte 1, LAN = carte 2, OPT1 = carte 3, OPT2 = carte 4 ;
-- adresses : LAN `10.42.10.1/24`, OPT1 `10.42.20.1/24`, OPT2 `10.42.30.1/24`, sans serveur DHCP.
+- **option 1**, affectation des interfaces : WAN = carte 1 (`em0`), LAN = carte 2 (`em1`), OPT1 = carte 3 (`em2`). Pas de VLAN ;
+- **option 2**, adresses : LAN `192.168.56.2/24`, OPT1 `10.42.10.1/24`. Pour les deux : pas de passerelle, pas d'IPv6, **pas de serveur DHCP** (VirtualBox en fournit déjà un sur le réseau host-only : deux serveurs DHCP sur un même réseau se font concurrence).
 
-## 3.3 Reconfigurer le réseau
+::: astuce
+En cas de doute sur l'ordre des cartes, comparez les adresses MAC affichées par la console pfSense avec celles de VirtualBox (*Réseau › Avancé*).
+:::
 
-Dans cet ordre, en gardant les consoles ouvertes :
+## 3.3 Prendre la main
 
-1. **`gw`** : son adresse LAN passe de `.1` à `.10` ; ajoutez une 4e carte en réseau interne `dmz` (`10.42.20.10/24`) ; désactivez sa carte NAT, sa route par défaut passe par pfSense côté DMZ (`10.42.20.1`) ; **désactivez le routage** ; retirez de `nftables.conf` le NAT et les règles de transit (la chaîne `forward` reste en `drop`).
-2. **`srv`** : avant tout, adaptez la directive `AllowUsers` du TP1 à la **nouvelle adresse du bastion** (`10.42.20.10`). Puis basculez sa carte host-only en réseau interne `serveurs`, désactivez sa carte NAT, et configurez `10.42.30.20/24`, passerelle et DNS `10.42.30.1`.
-3. **Votre poste** : mettez à jour `~/.ssh/config` (nouvelle adresse de `srv`).
+Depuis votre poste, ouvrez `https://192.168.56.2` (acceptez le certificat auto-signé), connectez-vous, **changez immédiatement le mot de passe par défaut**, et suivez l'assistant :
 
-`client` n'a rien à changer : sa passerelle `10.42.10.1` est désormais pfSense.
+- nom `pfsense`, domaine `valtorine.lan`, fuseau `Europe/Paris` ;
+- WAN en DHCP. Décochez **« Block RFC1918 Private Networks »** : le WAN de VirtualBox est lui-même un réseau privé (`10.0.2.0/24`).
 
-❓ Pourquoi est-il indispensable que le bastion ne route pas ? Que deviendrait le pare-feu sinon ?
+Puis renommez les interfaces (*Interfaces › LAN* et *Interfaces › OPT1*, champ *Description*) : `ADMIN` et `POSTES`.
 
-## 3.4 Prendre la main sur pfSense
+## 3.4 Observer avant de régler
 
-L'interface web n'est accessible que depuis le LAN (règle « anti-lockout »). Passez par le bastion, qui y a encore une patte :
+Depuis `client` (console VirtualBox : `client` n'est plus joignable en SSH, `gw` est éteinte) :
 
 ```bash
-ssh -N -L 8443:10.42.10.1:443 gw
+ping -c 2 10.42.10.1                           # pfSense répond-il ?
+curl -sI https://www.debian.org | head -1     # client sort-il ?
 ```
 
-Ouvrez `https://localhost:8443`, connectez-vous, **changez immédiatement le mot de passe par défaut**, et suivez l'assistant (nom, DNS, fuseau horaire). Renommez OPT1 en `DMZ` et OPT2 en `SERVEURS`.
+Dans pfSense, regardez *Firewall › Rules*, onglet par onglet, et *Firewall › NAT › Outbound*.
 
-Testez : `client` sort-il sur Internet ? Et `srv` ? Le bastion joint-il `srv` en SSH ?
+❓ Avec `gw`, `client` sortait sur Internet. Pourquoi ne sort-il plus, alors que pfSense est installé et que vous n'avez encore écrit aucune règle ? Retrouvez le refus dans *Status › System Logs › Firewall*.
 
-❓ Pourquoi `client` sort sans aucune règle de votre part, mais pas `srv`, et pourquoi le bastion ne joint-il plus `srv` ? Repérez la règle « anti-lockout » du LAN : à quoi sert-elle, quel risque présente-t-elle ?
+❓ Quelles règles existent déjà sur l'onglet ADMIN ? Que permettent-elles depuis votre poste ? À quoi sert la règle « anti-lockout », et quel risque présente-t-elle ?
+
+❓ Le NAT sortant est déjà en place : quel réseau est traduit, et vers quelle adresse ? Quel élément de votre `nftables.conf` cela remplace-t-il ?
 
 # Phase 4 — La politique dans pfSense [1h30]{.points}
 
+VM allumées : `pfsense` et `client`.
+
 ## 4.1 La politique
+
+C'est **la même politique** qu'en phase 2, appliquée par un autre outil :
 
 | Flux | Décision |
 |---|---|
-| LAN → Internet : HTTP, HTTPS, ping | autorisé |
-| LAN → pfSense : DNS | autorisé |
-| SERVEURS → Internet : HTTP, HTTPS (mises à jour) | autorisé |
-| SERVEURS → pfSense : DNS | autorisé |
-| DMZ → Internet : HTTP, HTTPS (mises à jour) | autorisé |
-| DMZ → pfSense : DNS | autorisé |
-| **Bastion** → pfSense : HTTPS (administration) | autorisé |
-| **Bastion** → LAN et SERVEURS : SSH | autorisé |
-| SERVEURS → LAN, DMZ → LAN, DMZ → SERVEURS : le reste | **refusé et journalisé** |
-| Tout le reste | **refusé et journalisé** |
+| POSTES → Internet : HTTP, HTTPS, ping | autorisé |
+| POSTES → pfSense : DNS | autorisé (`client` utilise pfSense comme serveur DNS) |
+| ADMIN → pfSense : interface web | autorisé (votre poste) |
+| Réponses aux connexions autorisées | autorisé |
+| Tout le reste, en IPv4 **comme en IPv6** | **refusé et journalisé** |
 
 ## 4.2 Mettre en œuvre
 
-- Créez des alias : `PORTS_WEB` (80, 443) et `BASTION` (`10.42.20.10`).
-- **LAN** : désactivez les règles par défaut « allow LAN to any » (IPv4 et IPv6), puis ajoutez les règles de la politique et une règle finale de blocage journalisée. Passez le DNS de `client` sur `10.42.10.1`.
-- **DMZ** : d'abord les règles du bastion (administration de pfSense, SSH vers LAN et SERVEURS), puis le blocage journalisé de la DMZ vers les zones internes, puis les sorties autorisées, et une règle finale de blocage journalisée.
-- **SERVEURS** : le blocage journalisé vers le LAN, puis les sorties autorisées, et une règle finale de blocage journalisée.
-
-Une fois la règle d'administration du bastion testée (`ssh -N -L 8443:10.42.20.1:443 gw`), **retirez la patte LAN de `gw`** : le bastion n'en a plus besoin.
+- Créez un alias `PORTS_WEB` (80, 443) : *Firewall › Aliases*.
+- **POSTES** : les règles de la politique, puis une règle finale de blocage, **journalisée**.
+- **ADMIN** : gardez l'anti-lockout, **désactivez** les règles par défaut « Default allow LAN to any » (IPv4 et IPv6), puis ajoutez une règle finale de blocage, journalisée.
+- Sur `client`, passez le DNS sur `10.42.10.1` (netplan, `sudo netplan try`).
 
 ::: attention
 Les connexions déjà établies survivent aux changements de règles. Pour tester une nouvelle règle, réinitialisez les états (*Diagnostics › States › Reset States*).
@@ -388,39 +491,49 @@ Les connexions déjà établies survivent aux changements de règles. Pour teste
 
 ## 4.3 Tester et observer
 
+Notez pour chaque test le résultat **attendu** et le résultat **obtenu**, comme en phase 2 :
+
 ```bash
-# depuis client
-curl -sI https://www.debian.org | head -1     # autorisé
-nc -vz -w 3 9.9.9.9 22                         # refusé
-# depuis srv (par le bastion)
-sudo apt update                                # autorisé
-ping -c 2 10.42.10.30                          # refusé (SERVEURS → LAN)
+# depuis client (console)
+curl -sI https://www.debian.org | head -1     # web
+ping -c 2 9.9.9.9                              # ping
+dig +short www.debian.org @10.42.10.1          # DNS par pfSense
+dig +short www.debian.org @9.9.9.9             # DNS direct vers Internet
+nc -vz -w 3 9.9.9.9 22                         # SSH vers Internet
 ```
+
+Depuis votre poste : l'interface web de pfSense répond-elle toujours ?
 
 Retrouvez chaque refus dans *Status › System Logs › Firewall*, et les connexions en cours dans *Diagnostics › States*.
 
-❓ Votre connexion SSH du bastion vers `srv` apparaît-elle dans les états de pfSense ? Pourquoi ? Au TP3, une VM `web` rejoindra le bastion dans la DMZ : leur trafic passera-t-il par pfSense ? Qu'en concluez-vous sur le trafic **à l'intérieur** d'une même zone ?
+❓ Pourquoi la politique demande-t-elle le DNS **par pfSense** plutôt que vers n'importe quel serveur ?
+
+❓ Si un second poste rejoignait `client` dans le LAN, leur trafic passerait-il par pfSense ? Qu'en concluez-vous sur le trafic **à l'intérieur** d'un même réseau ?
 
 ## 4.4 Comparer avec nftables
 
-❓ Pour chaque élément de votre `nftables.conf`, trouvez son équivalent dans pfSense : politique `drop`, `ct state established,related`, `masquerade`, `iifname`, `log`. Dans quel ordre pfSense évalue-t-il les règles d'une interface ?
+Reprenez votre `nftables.conf` de la phase 2.
+
+❓ Pour chaque élément du fichier, trouvez son équivalent dans pfSense : politique `drop`, `ct state established,related`, `masquerade`, `iifname`, `log`. Dans quel ordre pfSense évalue-t-il les règles d'une interface ?
+
+❓ Quels avantages apporte l'interface de pfSense ? Qu'est-ce qu'un fichier texte comme `nftables.conf` permet mieux (relecture, historique, déploiement sur plusieurs machines) ?
 
 ## 4.5 Sauvegarder la configuration
 
-Exportez la configuration (*Diagnostics › Backup & Restore*) et conservez `config.xml` sur `srv`, copié par le bastion, avec des droits `600`. (Si vous avez fait le TP bonus, ajoutez-le à votre sauvegarde restic.)
+Exportez la configuration (*Diagnostics › Backup & Restore*), **chiffrée** (case *Encrypt this configuration file*), et rangez `config.xml` sur votre poste, hors de tout dossier partagé.
 
-❓ Que contient `config.xml` de sensible ? Comment le protéger ?
+❓ Que contient `config.xml` de sensible ? Pourquoi le chiffrer ?
 
 ::: encadre
 **Jalon J5 · pfSense** — à valider avec le formateur
 
-- pfSense en coupure : WAN, LAN `10.42.10.0/24`, DMZ `10.42.20.0/24`, SERVEURS `10.42.30.0/24` ;
-- `gw` en DMZ, sans patte dans le LAN, et ne route pas ;
-- `srv` dans SERVEURS, joignable en SSH uniquement par le bastion, à travers pfSense ;
-- la politique est appliquée : sorties web seulement, aucune zone n'atteint le LAN, refus journalisés ;
-- `config.xml` exporté et conservé sur `srv`, droits `600`.
+- pfSense à la place de `gw` : WAN, ADMIN `192.168.56.2`, POSTES `10.42.10.1` ;
+- l'interface web s'administre depuis votre poste ;
+- `client` sort sur Internet en HTTP, HTTPS et ping, avec le DNS de pfSense, et **rien d'autre** ;
+- règles par défaut de l'onglet ADMIN désactivées, refus journalisés sur les deux onglets ;
+- `config.xml` exporté chiffré.
 :::
 
 ::: astuce
-**Pour aller plus loin** : désactivez l'anti-lockout du LAN, puisque l'administration passe désormais par le bastion. Relisez vos règles : sont-elles lisibles par un collègue (alias, descriptions) ?
+**Pour aller plus loin** : désactivez l'anti-lockout (*System › Advanced › Admin Access*) et remplacez-la par une règle explicite qui n'autorise **que votre poste** (`192.168.56.1`) vers l'interface web. Relisez vos règles : sont-elles lisibles par un collègue (alias, descriptions) ?
 :::

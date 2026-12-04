@@ -13,9 +13,10 @@ Document formateur : ne pas distribuer. Les **kits de rattrapage** se donnent au
 
 - **ISO pfSense CE** à fournir sur clé ou partage : vérifier avant le module le mode de distribution actuel de Netgate (installateur en ligne pour les versions récentes) et la version retenue. Tester l'installation complète dans VirtualBox.
 - Noms d'interface VirtualBox (cartes Intel PRO/1000) : `enp0s3`, `enp0s8`, `enp0s9`, `enp0s10` sous Ubuntu ; `em0`, `em1`, `em2` sous pfSense. Vérifier sur les images.
-- Mémoire : 4 VM allumées en phases 3-4 (`pfsense`, `gw`, `srv`, `client`), 1 Go chacune ; `srv` peut rester éteint en phases 1-2.
-- pfSense a **quatre cartes** (WAN, LAN, DMZ, SERVEURS) : le maximum proposé par l'interface de VirtualBox.
-- Le **point de reprise** de fin de TP2 correspond au jalon J5 (fin de la phase 4) : **quatre VM**, pfSense compris.
+- Mémoire : **jamais plus de deux VM allumées** : `gw` et `client` en phases 1-2, `pfsense` et `client` en phases 3-4. `srv` ne sert pas dans ce TP.
+- pfSense a **trois cartes** : WAN (NAT), ADMIN (host-only, `192.168.56.2`), POSTES (réseau interne `lan`, `10.42.10.1`). Il reprend l'adresse LAN de `gw`, qui doit donc être **éteinte**.
+- Choix de conception : l'interface « LAN » native de pfSense, celle de l'anti-lockout, est branchée sur le réseau d'administration. L'interface web s'ouvre directement depuis le poste, sans tunnel ni bastion. La séparation en zones (DMZ, SERVEURS) et le bastion en DMZ sont reportés au TP3. **Attention pour le TP3** : WAN, ADMIN, POSTES, DMZ et SERVEURS feraient 5 cartes, une de plus que ce que propose l'interface de VirtualBox ; à trancher (5e carte avec `VBoxManage`, ou administration repassant par le bastion).
+- Le **point de reprise** de fin de TP2 correspond au jalon J5 (fin de la phase 4) : `gw` (snapshot `passerelle-nftables`), `pfsense`, `client`.
 
 # Phase 1 — Réseau et routage
 
@@ -84,7 +85,7 @@ Fichier distribué : `modules/linux1/assets/tp-02/nftables-prestataire.conf` (da
 | # | Ligne en cause | Conséquence | Le test qui le prouve | Correction |
 |-|----------|------------------------|----------------|------------|
 | 1 | `table ip filtre` | famille `ip` = IPv4 seulement : **IPv6 n'est filtré nulle part**, ni vers `gw` ni à travers | `ping -6` (ou `ssh -6`) vers l'adresse `fe80::` de `gw` depuis `client` : répond | `table inet filtre` |
-| 2 | `input` sans `ct state established,related accept` | les **réponses** aux connexions de `gw` lui-même sont jetées : `apt update`, résolution DNS de `gw` échouent (le « à regarder un jour » de l'en-tête). SSH entrant marche quand même, car chaque paquet vise le port 22 | `sudo apt update` sur `gw` : bloqué | `ct state established,related accept` en tête de `input` (et de `forward`) |
+| 2 | `input` sans `ct state established,related accept` | les **réponses** aux connexions de `gw` lui-même sont jetées : `apt update`, résolution DNS de `gw` échouent. SSH entrant marche quand même, car chaque paquet vise le port 22 | `sudo apt update` sur `gw` : bloqué | `ct state established,related accept` en tête de `input` (et de `forward`) |
 | 3 | `iifname $LAN accept` en tête de `input` | tout le LAN atteint **tous les services** de `gw` ; la règle masque toutes celles du dessous pour le LAN | `nc -vz 10.42.10.1 22` depuis `client` : accepté | supprimer : le LAN n'a rien à demander à `gw` (sauf, au choix, le ping) |
 | 4 | `tcp dport 22 accept` sans interface | SSH ouvert depuis **toutes** les cartes : LAN, et WAN dès qu'une redirection de port existe | même test que 3 ; lecture de la règle | `iifname $ADMIN tcp dport 22 accept` |
 | 5 | `forward` en `policy accept` | **tout le transit passe**, dans tous les sens et sur tous les ports ; les deux règles d'acceptation sont décoratives | `nc -vz -w 3 9.9.9.9 22` depuis `client` : accepté ; `ping 192.168.56.1` : le LAN atteint le réseau d'administration | `policy drop`, `established,related` en tête, puis les seuls flux de la politique |
@@ -161,7 +162,7 @@ Résultats attendus des tests de 2.4 après correction : SSH vers Internet refus
 - **`established,related` en premier** : l'immense majorité des paquets appartient à une connexion déjà acceptée ; on les accepte tout de suite (performance) et, surtout, sans cette règle les **réponses** sont bloquées par la politique `drop`. C'est exactement le symptôme du fichier d'origine : `apt update` impossible sur `gw`.
 - **`masquerade`** : remplace l'adresse source par celle de l'interface de sortie, en suivant ses changements (adresse obtenue par DHCP, comme ici). `snat to <adresse>` fixe une adresse : plus efficace quand elle est statique. Sans `oifname`, on traduit aussi ce qui sort vers les réseaux internes (défaut 7).
 - **`iptables -L`** : sous Ubuntu 26.04, `iptables` est `iptables-nft` ; il n'affiche que ses propres tables (`ip filter`…), pas la table `inet filtre` écrite directement en nftables. Deux outils qui écrivent dans le même noyau sans se voir : source classique de règles « fantômes ».
-- **Les tests du prestataire** : « le client va sur Internet » et « SSH marche » ne vérifient que ce qui doit **passer**. Un pare-feu se teste surtout sur ce qui doit être **refusé** : chaque ligne « refusé » de la politique mérite un test, depuis chaque zone, en IPv4 et en IPv6, et le refus doit apparaître dans le journal.
+- **Les deux constats** (le client va sur Internet, SSH fonctionne) ne vérifient que ce qui doit **passer**. Un pare-feu se teste surtout sur ce qui doit être **refusé** : chaque ligne « refusé » de la politique mérite un test, depuis chaque zone, en IPv4 et en IPv6, et le refus doit apparaître dans le journal.
 - **Prompt (pour aller plus loin)** : le prompt vague (« fais simple, ça doit marcher tout de suite ») a obtenu ce qu'il demandait : un fichier qui marche, pas un fichier sûr. Un bon prompt contient la politique complète, donc suppose de l'avoir écrite : c'est le travail de 2.1. Le fichier généré à partir d'un bon prompt doit tout de même passer les tests de 2.4.
 
 ## Pièges fréquents
@@ -177,72 +178,59 @@ Résultats attendus des tests de 2.4 après correction : SSH vers Internet refus
 
 La liste des défauts 1 à 5 (sans les corrections) pour ceux qui n'en trouvent pas ; en fin de phase, le fichier corrigé complet.
 
-# Phase 3 — pfSense en coupure
+# Phase 3 — pfSense remplace la passerelle
 
 ## Corrigé
 
-- Console pfSense : option 1 (affectation des interfaces) : WAN `em0`, LAN `em1`, OPT1 `em2`, OPT2 `em3` ; option 2 (adresses) : LAN `10.42.10.1/24`, OPT1 `10.42.20.1/24`, OPT2 `10.42.30.1/24`, pas de passerelle amont sur les zones internes, pas de DHCP.
-- `gw` : adresse LAN `10.42.10.10/24` (provisoire), nouvelle carte `enp0s10` en `10.42.20.10/24` avec route par défaut et DNS via `10.42.20.1` ; carte NAT décochée (« câble branché ») ; `net.ipv4.ip_forward = 0` dans `/etc/sysctl.d/90-routage.conf` ; `nftables.conf` sans la table `nat` ni les règles de `forward`.
-- `srv`, **avant** la bascule : `/etc/ssh/sshd_config.d/20-bastion.conf` → `AllowUsers *@10.42.20.10`, `sudo sshd -t && sudo systemctl reload ssh`. Puis carte host-only → réseau interne `serveurs`, carte NAT décochée, netplan `10.42.30.20/24`, passerelle et DNS `10.42.30.1`.
-- Poste : `HostName 10.42.30.20` pour `srv` dans `~/.ssh/config` (toujours `ProxyJump gw`).
+- VM `pfsense` : 1 Go, 8 Go de disque, cartes 1 NAT, 2 host-only (même adaptateur que les autres VM), 3 réseau interne `lan`.
+- Console, option 1 : WAN `em0`, LAN `em1`, OPT1 `em2`, pas de VLAN. Option 2 : LAN `192.168.56.2/24`, OPT1 `10.42.10.1/24`, sans passerelle amont, sans IPv6, sans serveur DHCP ; ne pas repasser l'interface web en HTTP.
+- Assistant : nom `pfsense`, domaine `valtorine.lan`, fuseau `Europe/Paris`, WAN en DHCP, « Block RFC1918 Private Networks » **décoché** (le WAN `10.0.2.15` est privé ; laissé coché, il bloquerait plus tard tout ce qui arrive du NAT de VirtualBox, redirections de port comprises). Mot de passe `admin` changé.
+- Interfaces : LAN décrite `ADMIN`, OPT1 décrite `POSTES` (activée par l'option 2).
 
 ## Réponses attendues
 
-- **Bastion qui route** : il relierait directement l'administration, le LAN, la DMZ **en contournant pfSense** : tout le cloisonnement serait annulé par une machine Linux sans règles de transit.
-- **`client` sort, pas `srv`** : pfSense crée sur le LAN une règle par défaut « allow LAN to any » ; les interfaces OPT n'ont **aucune règle**, donc tout y est bloqué (refus implicite).
-- **Le bastion ne joint plus `srv`** : il est en DMZ, `srv` en SERVEURS ; la connexion entre par l'interface DMZ de pfSense, qui n'a encore aucune règle. Au TP1, ils étaient sur le même réseau : rien ne s'interposait.
-- **Anti-lockout** : règle cachée qui autorise toujours l'accès à l'interface web et à SSH depuis le LAN, pour ne pas s'enfermer dehors. Risque : n'importe quel poste du LAN peut tenter d'administrer le pare-feu. On la désactive une fois l'administration organisée depuis le bastion (pour aller plus loin de la phase 4).
+- **`client` ne sort plus** : sans règle, une interface pfSense bloque tout ce qui y **entre** (refus implicite, journalisé par défaut : *Default deny rule*). Seule l'interface « LAN » native reçoit à l'installation des règles « Default allow LAN to any » : ici c'est ADMIN. POSTES (ancienne OPT1) n'a rien. Même le ping vers `10.42.10.1` échoue. Avec `gw`, la phase 2 avait écrit les autorisations ; ici, il faut les réécrire.
+- **Règles de l'onglet ADMIN** : l'anti-lockout (interface web et SSH de pfSense toujours accessibles depuis cette interface) et « Default allow LAN to any » en IPv4 et IPv6 : depuis le poste, tout est permis, y compris traverser pfSense vers Internet ou vers le LAN des postes. Anti-lockout : empêche de s'enfermer dehors par une mauvaise règle ; risque : tout ce qui est sur le réseau d'administration peut tenter d'administrer le pare-feu. Ici, le réseau d'administration ne contient que les postes des étudiants (et des VM) : acceptable, à restreindre en « pour aller plus loin ».
+- **NAT sortant** : mode automatique ; les réseaux internes (`10.42.10.0/24`, et aussi `192.168.56.0/24`) sont traduits vers l'adresse du WAN, `10.0.2.15`. C'est le `masquerade` du `nftables.conf`.
 
 ## Pièges fréquents
 
-- Cartes internes de pfSense sur un mauvais nom de réseau, ou dans le désordre : `em1`, `em2`, `em3` à vérifier avec les adresses MAC.
-- `AllowUsers` de `srv` oublié : `srv` refuse le bastion. Réparer par la console VirtualBox.
-- Deux routes par défaut sur `gw` (NAT encore branché) : sortie imprévisible.
+- **`gw` encore allumée** : deux machines en `10.42.10.1` sur le réseau `lan` ; conflit d'adresses, comportement aléatoire.
+- **Cartes dans le désordre** (`em1` / `em2` inversées) : l'interface web n'est pas sur le réseau host-only. Vérifier avec les adresses MAC.
+- **Serveur DHCP de pfSense laissé actif sur ADMIN** : concurrence avec celui de VirtualBox sur le réseau host-only, les autres VM peuvent recevoir une adresse de pfSense.
+- Réseau host-only différent de `192.168.56.0/24` sur le poste : adapter l'adresse d'ADMIN.
 - Mot de passe `admin` / `pfsense` laissé par défaut.
-- 4 VM ne démarrent pas : mémoire insuffisante, fermer le reste du poste.
 
 ## Kit de rattrapage
 
-Les adresses et le bloc `AllowUsers` ci-dessus ; si pfSense est en retard, faire l'assistant en démonstration à l'écran.
+Les réglages de console et de l'assistant ci-dessus ; si pfSense est en retard, faire l'installation en démonstration à l'écran.
 
 # Phase 4 — La politique dans pfSense
 
 ## Corrigé
 
-Alias : `PORTS_WEB` = 80, 443 ; `BASTION` = `10.42.20.10`.
+Alias : `PORTS_WEB` = 80, 443.
 
 | Interface | Ordre | Action | Source | Destination | Port | Journal |
 |---|---|---|---|---|---|---|
-| LAN | — | anti-lockout (automatique) | | | | |
-| LAN | 1 | pass | LAN net | any | TCP `PORTS_WEB` | |
-| LAN | 2 | pass | LAN net | LAN address | TCP/UDP 53 | |
-| LAN | 3 | pass | LAN net | any | ICMP echo request | |
-| LAN | 4 | block | any | any | any | ✔ |
-| DMZ | 1 | pass | `BASTION` | DMZ address | TCP 443 | |
-| DMZ | 2 | pass | `BASTION` | LAN net | TCP 22 | |
-| DMZ | 3 | pass | `BASTION` | SERVEURS net | TCP 22 | |
-| DMZ | 4 | block | DMZ net | LAN net | any | ✔ |
-| DMZ | 5 | block | DMZ net | SERVEURS net | any | ✔ |
-| DMZ | 6 | pass | DMZ net | any | TCP `PORTS_WEB` | |
-| DMZ | 7 | pass | DMZ net | DMZ address | TCP/UDP 53 | |
-| DMZ | 8 | block | any | any | any | ✔ |
-| SERVEURS | 1 | block | SERVEURS net | LAN net | any | ✔ |
-| SERVEURS | 2 | pass | SERVEURS net | any | TCP `PORTS_WEB` | |
-| SERVEURS | 3 | pass | SERVEURS net | SERVEURS address | TCP/UDP 53 | |
-| SERVEURS | 4 | block | any | any | any | ✔ |
+| ADMIN | — | anti-lockout (automatique) | | | | |
+| ADMIN | — | « Default allow LAN to any » IPv4 et IPv6 | | | | **désactivées** |
+| ADMIN | 1 | block | any | any | any | ✔ |
+| POSTES | 1 | pass | POSTES net | any | TCP `PORTS_WEB` | |
+| POSTES | 2 | pass | POSTES net | POSTES address | TCP/UDP 53 | |
+| POSTES | 3 | pass | POSTES net | any | ICMP echo request | |
+| POSTES | 4 | block | any | any | any | ✔ |
 
-Règles « Default allow LAN to any » (IPv4 et IPv6) **désactivées**. DNS de `client` passé à `10.42.10.1`. Après test de `ssh -N -L 8443:10.42.20.1:443 gw` : carte `lan` de `gw` décochée et adresse retirée de son netplan.
+`client` : `nameservers: addresses: [10.42.10.1]` dans son netplan.
 
-```bash
-# config.xml : du poste vers srv, par le bastion
-scp config-pfsense.xml srv:/tmp/ && ssh srv 'sudo install -m 600 /tmp/config-pfsense.xml /root/ && rm /tmp/config-pfsense.xml'
-# TP bonus fait : /root est déjà dans sauvegarde.service, config.xml sera sauvegardé
-```
+Résultats attendus de 4.3 : web, ping et DNS par pfSense autorisés ; DNS direct vers `9.9.9.9` et SSH vers Internet refusés (délai dépassé) ; l'interface web répond toujours depuis le poste (anti-lockout).
 
 ## Réponses attendues
 
-- **Bastion → `srv` dans les états** : oui, désormais. Le bastion (DMZ) et `srv` (SERVEURS) sont dans deux zones : la connexion traverse pfSense, qui la filtre (règle DMZ n° 3) et la journalise. Au TP3, `web` et le bastion seront **dans la même zone** : leur trafic ne passera **pas** par pfSense. Un pare-feu ne filtre que ce qui le traverse : à l'intérieur d'une zone, il faut un filtrage local (nftables sur chaque serveur, comme sur `gw`).
-- **`config.xml`** : toute la configuration, dont les empreintes des mots de passe, les clés privées des certificats et d'éventuels secrets (VPN). On le chiffre (option de chiffrement à l'export), droits `600`, jamais dans un dépôt de code ; il fait partie de ce qu'on sauvegarde.
+- **DNS par pfSense** : un seul point de résolution, que l'on contrôle et journalise ; un poste ne peut plus contourner le DNS de l'entreprise (filtrage, journalisation) ni s'en servir pour faire sortir des données (tunnel DNS vers un serveur extérieur).
+- **Trafic à l'intérieur d'un réseau** : deux postes du LAN se parlent **directement**, sans passer par pfSense, qui ne voit que ce qui le traverse. Pour filtrer à l'intérieur d'une zone, il faut un pare-feu **local** sur chaque machine (nftables, ufw), ou découper en plusieurs zones (TP3).
+- **`config.xml`** : toute la configuration, dont les empreintes des mots de passe, les clés privées des certificats et d'éventuels secrets (VPN). Chiffré à l'export, il peut être stocké ou sauvegardé sans exposer ces secrets ; jamais dans un dépôt de code ni un dossier partagé.
+- **Interface ou fichier** : l'interface guide, évite les erreurs de syntaxe, montre journaux et états au même endroit, convient à une équipe moins spécialiste. Le fichier texte se relit d'un coup, se compare (`diff`), se versionne (`git`), se déploie sur cent machines (Ansible) ; pfSense le permet aussi, mais par `config.xml` ou son API.
 
 **Équivalences nftables / pfSense** :
 
@@ -254,16 +242,15 @@ scp config-pfsense.xml srv:/tmp/ && ssh srv 'sudo install -m 600 /tmp/config-pfs
 | `iifname` | onglet de l'interface : une règle s'applique au trafic **entrant** par cette interface |
 | `log prefix …` | case « Log packets » de la règle, *Status › System Logs › Firewall* |
 
-**Ordre d'évaluation** : la **première règle qui correspond l'emporte**, de haut en bas, par interface. D'où les règles du bastion **avant** les blocages DMZ → zones internes, et ces blocages **avant** les sorties autorisées.
+**Ordre d'évaluation** : la **première règle qui correspond l'emporte**, de haut en bas, par interface. D'où les autorisations avant la règle de blocage finale.
 
 ## Pièges fréquents
 
-- Règle par défaut IPv6 « allow LAN to any » oubliée : le LAN reste ouvert en IPv6.
+- **Règles par défaut d'ADMIN désactivées avant d'avoir vérifié l'anti-lockout** : normalement sans risque (l'anti-lockout passe avant), mais si l'anti-lockout a été désactivée, plus d'accès à l'interface web. Réparation : console pfSense, option 8, `pfctl -d` le temps de corriger, puis `pfctl -e`.
+- Règle IPv6 « Default allow LAN to any » oubliée : ADMIN reste ouvert en IPv6.
 - Tests faussés par les **états existants** : réinitialiser les états après chaque changement.
-- Règles du bastion placées après le blocage DMZ → SERVEURS : le bastion ne joint plus `srv`.
-- Patte LAN de `gw` retirée **avant** d'avoir testé la règle d'administration DMZ : plus d'accès à l'interface web (console pfSense : option 8, `pfctl -d` pour désactiver le filtrage le temps de réparer).
 - DNS de `client` resté sur `9.9.9.9` : refusé par la nouvelle politique, plus aucune résolution.
-- Règle créée sur la mauvaise interface : la règle doit être sur l'interface **par laquelle le trafic entre**.
+- Règle créée sur la mauvaise interface : la règle doit être sur l'interface **par laquelle le trafic entre** (POSTES pour ce qui vient de `client`).
 
 ## Kit de rattrapage
 

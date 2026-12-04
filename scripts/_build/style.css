@@ -547,6 +547,11 @@ main section.level1.saut-page, .compact main section.level1.saut-page { break-be
 /* Question au-dessus d'une zone de réponse : en gras, jamais séparée de sa zone (même astuce que h2/h3 plus bas). */
 p:has(+ .reponse) { font-weight: 600; break-after: avoid; padding-bottom: 20mm; margin-bottom: -20mm; }
 
+/* ::: grille  →  tableau à remplir à la main : cases hautes et bordées. */
+.grille td { height: 8.5mm; border: 1px solid var(--filet); vertical-align: middle; }
+.grille tbody tr:nth-child(even) td { background: none; }
+p:has(+ .grille) { font-weight: 600; break-after: avoid; }
+
 /* ---------- Mode compact (classe « compact ») : TP, TD, évaluations ----------
    Pas de page de couverture : un bandeau en tête de la première page, le contenu suit directement. */
 

@@ -75,6 +75,15 @@ Exécutez la commande `getent group sudo` et expliquez son résultat :
 ::: {.reponse lignes=4}
 :::
 
+Complétez le tableau (bloc `grille` : cases hautes, à remplir à la main) :
+
+::: grille
+| Fichier | Contenu | Lisible par |
+|---|---|---|
+| `/etc/passwd` | | |
+| `/etc/shadow` | | |
+:::
+
 ::: info
 Les comptes sont listés dans `/etc/passwd`, les empreintes des mots de passe dans `/etc/shadow` (lisible par root uniquement).
 :::

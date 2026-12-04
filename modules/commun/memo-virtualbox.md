@@ -35,22 +35,19 @@ Repères :
 
 Les adresses sont **fixes** (netplan), sauf la carte NAT, configurée en DHCP.
 
-| VM | Carte | TP1 | TP2, phases 1-2 (nftables) | TP2, phases 3-4 et suite (pfSense) |
+| VM | Carte | TP1 | TP2, phases 1-2 (nftables) | TP2, phases 3-4 (pfSense) |
 |------|----|----------------|-------------------------------|-------------------------------|
-| `gw` | 1 | NAT | NAT | **décochée** |
-| | 2 | host-only `.10` | host-only `.10` | host-only `.10` |
-| | 3 | — | interne `lan` `10.42.10.1` | interne `lan` `10.42.10.10`, **retirée en phase 4** |
-| | 4 | — | — | interne `dmz` `10.42.20.10` |
-| `srv` | 1 | NAT | NAT (éteint) | **décochée** |
-| | 2 | host-only `.20` | host-only `.20` (éteint) | interne `serveurs` `10.42.30.20` |
+| `gw` | 1 | NAT | NAT | *éteinte* (snapshot `passerelle-nftables`) |
+| | 2 | host-only `.10` | host-only `.10` | |
+| | 3 | — | interne `lan` `10.42.10.1` | |
+| `srv` | 1-2 | NAT, host-only `.20` | *éteint* | *éteint* |
 | `client` | 1 | NAT | interne `lan` `10.42.10.30` | interne `lan` `10.42.10.30` |
 | | 2 | host-only `.30` | désactivée | désactivée |
 | `pfsense` | 1 | — | — | NAT (WAN) |
-| | 2 | — | — | interne `lan` `10.42.10.1` |
-| | 3 | — | — | interne `dmz` `10.42.20.1` |
-| | 4 | — | — | interne `serveurs` `10.42.30.1` |
+| | 2 | — | — | host-only `192.168.56.2` (ADMIN) |
+| | 3 | — | — | interne `lan` `10.42.10.1` (POSTES) |
 
-Au TP3, une 5e VM, `web`, rejoint la DMZ (voir le TP3). Jamais plus de quatre VM allumées en même temps.
+Au TP2, **jamais plus de deux VM allumées**. La séparation en zones (DMZ, SERVEURS) et la VM `web` arrivent au TP3.
 
 **Carte et interface** : sous Ubuntu, carte 1 = `enp0s3`, carte 2 = `enp0s8`, carte 3 = `enp0s9`, carte 4 = `enp0s10` ; sous pfSense, `em0`, `em1`, `em2`… En cas de doute, comparez l'adresse MAC affichée par VirtualBox (*Réseau › Avancé*) avec `ip -br link`.
 
@@ -127,7 +124,7 @@ VBoxManage snapshot srv take "avant-tp2"              # snapshot
 VBoxManage snapshot srv restore "avant-tp2"           # VM éteinte
 VBoxManage showvminfo srv | grep -i nic               # état des cartes
 VBoxManage modifyvm pfsense --natpf1 "site,tcp,127.0.0.1,8080,,8080"
-VBoxManage export gw srv client pfsense -o pme-avant-noel.ova
+VBoxManage export gw client pfsense -o valtorine-tp2.ova
 ```
 
 # Pièges fréquents

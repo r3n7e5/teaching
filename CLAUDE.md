@@ -77,7 +77,7 @@ Classes de diapo (`<!-- _class: … -->`) :
 - `sombre` : contenu sur fond bleu nuit.
 
 Conventions :
-- Titre de diapo en `##`, rédigé comme une **commande shell** (`## less Unix`, `## man vim`) : le thème ajoute l'invite `$`. Les commandes doivent rester syntaxiquement justes (`find . -name usages`, pas `find --name`).
+- Titre de diapo en `##`, rédigé comme une **commande shell** (`## less Unix`, `## man vim`) : le thème ajoute l'invite `$`. Les commandes doivent rester syntaxiquement justes (`find . -name usages`, pas `find --name`). Cette convention vaut pour les modules Linux ; un module sans rapport avec le shell (ex. `asm_x86`) garde des titres classiques et remplace l'invite par un `<style>` en tête du deck (`h2::before { content: "; "; }`, le commentaire de l'assembleur).
 - Diapo réservée au formateur (présentation perso, solution…) : y mettre `<!-- formateur -->` ; `--etudiant` produit `<deck>.etudiant.pdf` sans ces diapos.
 - Blocs du thème : `<div class="topo">` (schéma de zones : `z internet|lan|fw|dmz|admin`), `<div class="cartes">` (4 cartes), `<div class="punch">` (message fort, avec `_class: sombre`).
 - HTML autorisé : `<div class="colonnes">` (ou `colonnes d-1-2`), `<div class="pile">` (couches empilées avec flèches), `<div class="attention|astuce|encadre">`. Laisser une ligne vide entre les balises et le Markdown qu'elles contiennent.
@@ -128,6 +128,7 @@ sous-titre: "Travaux pratiques"     # badge : Travaux pratiques / Support de cou
 **Blocs disponibles** (divs Pandoc `::: nom … :::`) — `scripts/_build/exemple/exemple-tp.md` les montre tous ; le régénérer après toute modification du style :
 - `objectifs`, `prerequis`, `info`, `astuce`, `attention`, `solution` (encadrés titrés) ; `encadre` (neutre) ; ajouter `.long` pour autoriser la coupure de page.
 - `{.reponse lignes=N}` (N = 1, 2, 3, 4, 6, 8, 12) : zone de réponse manuscrite ; le paragraphe juste avant passe en gras (la question).
+- `::: grille` autour d'un tableau : tableau à remplir à la main (cases hautes et bordées).
 - `[3 pts]{.points}` / `[20 min]{.points}` : pastille de barème ou de durée, dans un titre.
 - ```` ```{.console} ```` : sortie de commande sur fond sombre ; ```` ```bash ```` etc. pour le code coloré.
 - `# Titre {.saut-page}` : la section commence sur une nouvelle page (annexe d'indices…).

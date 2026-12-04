@@ -29,10 +29,10 @@ Commandes de base, droits *user / group / other*, installation de paquets, édit
 
 | VM | Rôle |
 |---|---|
-| `gw` | passerelle Linux (TP2, phases 1-2), puis bastion SSH en DMZ quand pfSense prend la coupure |
+| `gw` | passerelle Linux (TP2, phases 1-2), éteinte quand pfSense la remplace (TP2, phases 3-4), puis bastion SSH en DMZ (TP3) |
 | `srv` | serveur principal de Valtorine, en zone SERVEURS : page d'état, journaux centralisés, sauvegardes |
 | `client` | poste du réseau interne, sert à tester les accès et les flux |
-| `pfsense` | pare-feu d'entreprise (à partir du TP2, phase 3) : WAN, LAN `10.42.10.0/24`, DMZ `10.42.20.0/24`, SERVEURS `10.42.30.0/24` |
+| `pfsense` | pare-feu d'entreprise : au TP2 (phases 3-4), WAN, ADMIN `192.168.56.2`, POSTES `10.42.10.1` à la place de `gw` ; au TP3, ajout des zones DMZ `10.42.20.0/24` et SERVEURS `10.42.30.0/24` |
 | `web` | site vitrine et proxy web, en DMZ (à partir du TP3) |
 
 Univers : **Valtorine**, PME de 40 salariés ; compte partagé de départ `valtorine`. VM Linux fournies préinstallées (Ubuntu Server 26.04 LTS, installation standard, 1 Go chacune, jamais plus de 4 allumées), à télécharger **avant le jour 1** ; pfSense installé depuis l'ISO. Spécifications des images : voir le corrigé du TP1 (« Préparation des VM fournies ») ; les traces de l'enquête sont déposées sur `srv` par [`vm/prepare-srv.sh`](vm/prepare-srv.sh).
@@ -54,10 +54,10 @@ Univers : **Valtorine**, PME de 40 salariés ; compte partagé de départ `valto
 | | C4 | TP1 phase 3 : systemd — explorer, **neutraliser les unités du prestataire**, écrire l'unité `pme-status`, résilience, durcissement | — |
 | | C5 | TP1 phase 4 : script de contrôle lancé par un timer systemd · mises à jour de sécurité automatiques | J3 |
 | **2** | C6 | **Rappels réseau** (slides `02-rappels-reseau` : couches, DHCP/DNS/HTTPS, diagnostic, requête vers le site de l'école, 1h20) · **TP2 Réseau et filtrage**, phase 1 : `ip`, `ss`, routes, réseau interne LAN, `gw` en routeur (observation avec tcpdump) | — |
-| | C7 | TP2 phase 2 : politique écrite, NAT et filtrage nftables « tout refuser », refus journalisés | J4 |
-| | C8 | TP2 phase 3 : pfSense en coupure, trois zones (LAN / DMZ / SERVEURS), `gw` bastion en DMZ qui ne route plus, `srv` en SERVEURS | — |
-| | C9 | TP2 phase 4 : la politique dans pfSense (bastion vers les zones, aucune zone vers le LAN), comparaison avec nftables, export de `config.xml` | J5 |
-| | C10 | Rattrapage des jalons · **préparation du TP3** (paquet et client WireGuard, redirections VirtualBox) · **préparation de la pause** (état J5, snapshot et export des 4 VM) | — |
+| | C7 | TP2 phase 2 : reprendre le pare-feu nftables du prestataire (lire, éprouver, corriger), refus journalisés | J4 |
+| | C8 | TP2 phase 3 : pfSense remplace `gw` (même adresse LAN), administré depuis le poste par le réseau host-only ; 2 VM : `pfsense`, `client` | — |
+| | C9 | TP2 phase 4 : la même politique qu'en phase 2, dans pfSense ; comparaison avec nftables ; export chiffré de `config.xml` | J5 |
+| | C10 | Rattrapage des jalons · **préparation du TP3** (paquet et client WireGuard, redirections VirtualBox) · **préparation de la pause** (état J5, snapshot et export des VM) | — |
 | *Noël* | — | **TP de Noël « Le gardien de Valtorine »** : outil d'audit automatique (mode ponctuel, puis service quotidien), langage au choix · VM sauvegardées (état J5) | — |
 | **3** | C11 | Quiz de reprise (10 min) · remise en route (point de reprise J5) · **TP3 pfSense en entreprise**, phase 1 : publier le site vitrine de la DMZ, proxy Squid obligatoire pour le LAN | — |
 | | C12 | TP3 phase 2 : accès distant des administrateurs par **WireGuard**, limité au bastion | J6 |
@@ -83,7 +83,7 @@ Univers : **Valtorine**, PME de 40 salariés ; compte partagé de départ `valto
 | J2 · Accès SSH | authentification par clé uniquement ; root interdit en SSH ; `srv` accessible seulement en passant par le bastion ; clés du prestataire retirées ; compte partagé fermé |
 | J3 · Services | unités du prestataire neutralisées (port 4444 fermé) ; page d'état `pme-status` servie sous un compte de service ; script de contrôle exécuté par un timer systemd ; mises à jour de sécurité automatiques actives |
 | J4 · Passerelle Linux | `client` sort par `gw` (NAT nftables) ; politique par défaut « tout refuser », seuls les flux prévus passent, refus journalisés |
-| J5 · pfSense | pfSense en coupure (WAN / LAN / DMZ / SERVEURS) ; aucune zone n'atteint le LAN, refus journalisés ; `srv` en SERVEURS, joignable par le bastion à travers pfSense ; `gw` en DMZ, ne route plus ; `config.xml` exporté — **état de référence avant Noël** |
+| J5 · pfSense | pfSense à la place de `gw` (WAN, ADMIN `192.168.56.2`, POSTES `10.42.10.1`), administré depuis le poste ; `client` ne sort qu'en web, ping et DNS par pfSense ; refus journalisés ; `config.xml` exporté chiffré |
 | J6 · pfSense en entreprise | site vitrine de la DMZ publié sur le WAN ; web du LAN uniquement par le proxy (journalisé, filtrage par domaine) ; VPN WireGuard limité au bastion |
 | J7 · Traces | journaux de `gw`, `client` et pfSense centralisés sur `srv` (par machine, non lisibles par tous) ; refus du pare-feu visibles ; seul le flux de journaux ouvert du LAN vers `srv` |
 | J8 · Détection et traçabilité | prison fail2ban `nginx-404` qui bannit via nftables ; règles auditd (comptes, sudo, clés SSH, persistance, commandes root) ; évènements d'audit centralisés |
@@ -114,7 +114,7 @@ Pondération à fixer (proposition : jalons 30 % · construction 35 % · inciden
 
 ## Pistes de TP (non développées)
 
-Idées pour faire le lien entre le TP2 (segmentation : nftables, puis pfSense en trois zones) et le TP3 (passages contrôlés : publication en DMZ, proxy, VPN). Fil conducteur : passer de « je bloque tout » à « j'ouvre exactement ce qu'il faut, et je le prouve ».
+Idées pour faire le lien entre le TP2 (passerelle nftables, puis pfSense sur un seul LAN) et le TP3 (passages contrôlés : publication en DMZ, proxy, VPN). Fil conducteur : passer de « je bloque tout » à « j'ouvre exactement ce qu'il faut, et je le prouve ».
 
 | # | Idée | Contenu | Lien TP2 → TP3 | Effort | À la maison |
 |---|---|---|---|---|---|
@@ -134,6 +134,7 @@ Recommandations :
 
 **À intégrer à la refonte du TP3** :
 
+- les **zones DMZ et SERVEURS** et le **bastion en DMZ**, retirés du TP2 (simplification : 2 VM au plus). Attention : WAN, ADMIN, POSTES, DMZ et SERVEURS font 5 cartes pour pfSense, une de plus que l'interface de VirtualBox ; à trancher (5e carte avec `VBoxManage`, ou administration repassant par le bastion) ;
 - la **préparation** retirée du TP2 : paquet WireGuard sur pfSense, client WireGuard sur le poste (droits administrateur à vérifier tôt), redirections VirtualBox TCP `127.0.0.1:8080` et UDP `127.0.0.1:51820` sur la carte NAT de `pfsense` ;
 - **ufw** comme pare-feu local d'un serveur (`srv`) : `default deny incoming`, SSH autorisé depuis le bastion seulement, puis `nft list ruleset` pour constater que ufw écrit dans nftables. Règle à retenir : ne jamais mélanger ufw et un `nftables.conf` écrit à la main sur une même machine.
 

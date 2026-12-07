@@ -13,7 +13,8 @@ Contenu de l'archive étudiant :
     tp/fichiers/tp-NN/      fichiers fournis avec le TP (modules/<module>/assets/tp-NN/)
     cadre-pedagogique.pdf   si le module en a un
     memo-virtualbox.pdf     et les autres documents de modules/commun/
-L'archive formateur ajoute : slides complètes (PDF + HTML avec notes) et corrigés (*.solution.pdf).
+L'archive formateur ajoute : slides complètes (PDF + HTML avec notes), corrigés (*.solution.pdf)
+et slides de correction à projeter (slides/tp-NN-*.solution.md → tp/corriges/*.slides.pdf|html).
 
 Refus : tout document sélectionné contenant un encadré « ::: a-completer » bloque l'archive.
 Les PDF absents ou plus anciens que leur source sont régénérés (build.py, slides.py) ;
@@ -58,6 +59,8 @@ def main() -> None:
         documents += sorted((REPO / 'modules' / 'commun').glob('*.md'))   # racine seulement : les sous-dossiers (ctfd/…) sont des notes formateur
 
     corriges = [c for s in sujets if (c := s.with_name(s.stem + '.solution.md')).exists()] if args.formateur else []
+    if args.formateur:   # slides de correction à projeter (slides/tp-NN-*.solution.md)
+        corriges += [c for s in sujets if (c := module / 'slides' / f'{s.stem}.solution.md').exists()]
     corrections = [c for s in sujets if (c := s.with_name(s.stem + '.correction.md')).exists()] if args.corrections else []
     controle_a_completer(decks + sujets + corriges + corrections + documents)   # avant tout rendu : on échoue vite
 
@@ -70,9 +73,16 @@ def main() -> None:
             contenu.append((rendre_slides(deck, '.etudiant', 'pdf', args.reconstruire), f'slides/{deck.stem}.pdf'))
     for sujet in sujets:
         contenu.append((rendre_doc(sujet, args.reconstruire), f'tp/{sujet.stem}.pdf'))
+        if veut_docx(sujet):   # « docx: true » dans l'en-tête : version Word à remplir, jointe au PDF
+            contenu.append((rendre_doc(sujet, args.reconstruire, 'docx'), f'tp/{sujet.stem}.docx'))
         corrige = sujet.with_name(sujet.stem + '.solution.md')
         if args.formateur and corrige.exists():
             contenu.append((rendre_doc(corrige, args.reconstruire), f'tp/corriges/{corrige.stem}.pdf'))
+        # Slides de correction à projeter : slides/tp-NN-*.solution.md, archive formateur seulement
+        projection = module / 'slides' / f'{sujet.stem}.solution.md'
+        if args.formateur and projection.exists():
+            contenu.append((rendre_slides(projection, '', 'pdf', args.reconstruire), f'tp/corriges/{projection.stem}.slides.pdf'))
+            contenu.append((rendre_slides(projection, '', 'html', args.reconstruire), f'tp/corriges/{projection.stem}.slides.html'))
         # Fichiers fournis aux étudiants pour ce TP : modules/<module>/assets/tp-NN/ (ou tp-noel/, tp-bonus/)
         prefixe = '-'.join(sujet.name.split('-')[:2])
         dossier = module / 'assets' / prefixe
@@ -114,11 +124,17 @@ def a_jour(sortie: Path, source: Path, forcer: bool) -> bool:
     return not forcer and sortie.exists() and sortie.stat().st_mtime >= source.stat().st_mtime
 
 
-def rendre_doc(source: Path, forcer: bool) -> Path:
-    sortie = DIST / source.parent.relative_to(REPO) / f'{source.stem}.pdf'
+def rendre_doc(source: Path, forcer: bool, fmt: str = 'pdf') -> Path:
+    sortie = DIST / source.parent.relative_to(REPO) / f'{source.stem}.{fmt}'
     if not a_jour(sortie, source, forcer):
-        lancer([PY, str(BUILD / 'build.py'), str(source)])
+        lancer([PY, str(BUILD / 'build.py'), str(source), *(['--docx'] if fmt == 'docx' else [])])
     return verifier(sortie)
+
+
+def veut_docx(source: Path) -> bool:
+    """Le document demande-t-il une version Word (« docx: true » dans son en-tête YAML) ?"""
+    entete = source.read_text(encoding='utf-8').split('\n---', 1)[0]
+    return re.search(r'^docx:\s*["\']?true\b', entete, re.MULTILINE) is not None
 
 
 def rendre_slides(deck: Path, suffixe: str, fmt: str, forcer: bool) -> Path:

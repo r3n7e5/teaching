@@ -35,7 +35,7 @@ Les bases du langage C : types, pointeurs, tableaux, chaînes, fonctions. **Le T
 | Créneau | Contenu | Document |
 |---|---|---|
 | C1 | Cours : pourquoi l'assembleur, registres et mémoire, instructions, conditions et boucles, pile et fonctions | [`slides/01-lire-assembleur-x86.md`](slides/01-lire-assembleur-x86.md) |
-| C2-C3 | **TP1 Du C à l'assembleur** : révisions de C, chaque notion face à sa forme assembleur (sur papier) | [`tp/tp-01-du-c-a-l-assembleur.md`](tp/tp-01-du-c-a-l-assembleur.md) |
+| C2-C3 | **TP1 Du C à l'assembleur** : révisions de C, chaque notion face à sa forme assembleur (Word à remplir, ou papier) | [`tp/tp-01-du-c-a-l-assembleur.md`](tp/tp-01-du-c-a-l-assembleur.md) |
 | C4 | **TP2 Lire une fonction** : factorielle récursive, boucle sur un tableau, `gcc -S` ; bonus 64 bits | [`tp/tp-02-lire-une-fonction.md`](tp/tp-02-lire-une-fonction.md) |
 
 **Animations**, à projeter à la demande pendant le cours (deck séparé, une diapo par étape) : [`slides/02-animations.md`](slides/02-animations.md).
@@ -51,7 +51,8 @@ Variante : donner les parties « En C » des exercices 1 à 5 du TP1 en travail 
 
 ## Matériel
 
-- TP1 : papier et stylo. Le sujet contient les zones de réponse et un mémo « C ↔ assembleur » en annexe.
+- Les deux sujets existent en **PDF** (à imprimer) et en **Word à remplir** (`docx: true` dans leur en-tête) : l'étudiant tape ses réponses dans les cadres, indique son nom en tête et rend le fichier. `archive.py` joint les deux formats.
+- TP1 : se fait à l'écran dans le Word, ou sur papier avec le PDF. Le sujet contient les zones de réponse et un mémo « C ↔ assembleur » en annexe.
 - TP2 : les listings de [`assets/tp-02/`](assets/tp-02/), embarqués par `archive.py` dans `tp/fichiers/tp-02/` ; pour l'exercice 4, Compiler Explorer (`godbolt.org`, accès Internet) ou une machine Linux avec `gcc` (`gcc-multilib` pour compiler un programme complet en 32 bits).
 
 ```bash

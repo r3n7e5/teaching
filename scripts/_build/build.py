@@ -165,8 +165,50 @@ def build(source: Path, args: argparse.Namespace) -> None:
         reference = BUILD / 'reference.docx'
         if reference.is_file():
             docx_args += ['--reference-doc', reference]
-        pandoc(root, *front, *chapters, *common, *docx_args, '-o', docx)
+        # docx.lua traduit les blocs de la charte (zones de réponse, encadrés…) en styles du modèle.
+        pandoc(root, *front, *chapters, *common, '--lua-filter', BUILD / 'docx.lua', *docx_args, '-o', docx)
+        finaliser_docx(docx, meta)
         print(f'  DOCX : {docx.relative_to(REPO)}')
+
+
+def finaliser_docx(docx: Path, meta: dict[str, str]) -> None:
+    """En-tête (logo ELIDEN) et pied de page (titre · client · année · version · ©, n° de page) du .docx."""
+    try:
+        from docx import Document
+        from docx.enum.text import WD_TAB_ALIGNMENT
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
+        from docx.shared import Cm
+    except ImportError:
+        print('[ATTENTION] python-docx absent (pip install python-docx) : .docx sans en-tête ni pied de page.')
+        return
+    doc = Document(str(docx))
+    section = doc.sections[0]
+    if section.page_width is None:                      # modèle sans format de page : A4, marges de 2 cm
+        section.page_width, section.page_height = Cm(21), Cm(29.7)
+        section.left_margin = section.right_margin = Cm(2)
+    largeur = section.page_width - section.left_margin - section.right_margin
+
+    entete = section.header.paragraphs[0]
+    entete.add_run().add_picture(str(BUILD / 'eliden-logo.png'), height=Cm(0.85))
+
+    version = meta.get('version')
+    droits = meta.get('droits-court')
+    texte = ' · '.join(x for x in (meta.get('title'), meta.get('client'), meta.get('annee'),
+                                   f'v{version}' if version else None, f'© {droits}' if droits else None) if x)
+    pied = section.footer.paragraphs[0]
+    pied.paragraph_format.tab_stops.add_tab_stop(largeur, WD_TAB_ALIGNMENT.RIGHT)
+    pied.add_run(texte + '\t')
+    for genre, contenu in (('begin', None), (None, 'PAGE'), ('end', None)):   # champ « numéro de page »
+        run = pied.add_run()._r
+        if genre:
+            champ = OxmlElement('w:fldChar')
+            champ.set(qn('w:fldCharType'), genre)
+        else:
+            champ = OxmlElement('w:instrText')
+            champ.text = contenu
+        run.append(champ)
+    doc.save(str(docx))
 
 
 def module_yamls(start: Path) -> list[Path]:

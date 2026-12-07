@@ -8,32 +8,42 @@ numerotation: false
 Document formateur : ne pas distribuer. Les **kits de rattrapage** de chaque phase se donnent au point de synchronisation suivant aux étudiants bloqués (ils perdent le jalon, pas la suite du TP).
 :::
 
-# Préparation des VM fournies
+# Avant le jour 1
 
-Les deux images Linux 2 sont tirées de la même VM de base que Linux 1 (`valtorine-base`, Ubuntu Server 26.04 LTS, voir `modules/linux1/vm/README.md`), puis préparées pour **reprendre là où Linux 1 s'arrête** :
+Aucune VM à préparer pour les TP : chaque étudiant installe `app` en phase 1, puis clone `proxy` au TP2. À annoncer **une semaine avant** :
 
-| | `app` | `proxy` (TP2) |
-|---|---|---|
-| Adresse host-only | `192.168.56.50` | `192.168.56.40` |
-| Mémoire | 1 Go | 1 Go |
-| Comptes | `alice`, membre de `admins` ; `/etc/sudoers.d/10-admins` (`%admins ALL=(ALL:ALL) ALL`) | idem |
-| SSH | mot de passe **encore autorisé** (l'étudiant installe sa clé puis durcit en 1.1) | idem |
-| Compte `valtorine` | supprimé | supprimé |
-| Paquets en plus | aucun (Apache, MariaDB… sont installés par l'étudiant) | **Mailpit** en service systemd (voir le corrigé du TP2) |
+- télécharger l'**ISO Ubuntu Server 26.04 LTS** (`amd64`, ou `arm64` sur Mac à puce Apple) : environ 3 Go, impossible à vingt sur le wifi de l'école. Prévoir 2 ou 3 clés USB de secours avec les deux ISO ;
+- VirtualBox à jour, avec un réseau privé hôte en `192.168.56.1` (`vboxnet0` / *VirtualBox Host-Only Ethernet Adapter*) ;
+- environ 30 Go libres sur le disque.
 
-`root` verrouillé (défaut Ubuntu). Mot de passe d'`alice` simple, donné en séance, identique sur les deux VM.
+Les VM de l'**épreuve**, elles, restent fournies (à préparer à partir des scripts de `modules/linux1/vm/`, adaptés).
 
-::: a-completer
-Scripts de préparation Linux 2 (`modules/linux2/vm/`) : adapter `creer-vms.sh` (VM `app` et `proxy`) et `prepare-vm.sh` (compte `alice`, groupe `admins`, suppression de `valtorine`, Mailpit sur `proxy`).
-:::
-
-# Phase 1 — Apache et virtual hosts
+# Phase 1 — Installer le serveur
 
 ## Corrigé
 
+Réglages VirtualBox et écrans de l'installateur : ceux du sujet. Après l'installation, VM passée à 1 Go et 1 processeur.
+
+```yaml
+# /etc/netplan/50-cloud-init.yaml (nom à vérifier sur l'image 26.04)
+network:
+  version: 2
+  ethernets:
+    enp0s3:
+      dhcp4: true
+    enp0s8:
+      dhcp4: false
+      addresses: [192.168.56.50/24]
+```
+
 ```bash
-# 1.1 — sur le poste, puis sur app
-ssh-copy-id -i ~/.ssh/id_ed25519.pub alice@192.168.56.50     # ou la variante PowerShell de Linux 1
+sudo netplan try          # Entrée pour confirmer avant 120 s
+ip -br address            # enp0s8 en 192.168.56.50/24
+```
+
+```bash
+# 1.4 — sur le poste, puis sur app
+ssh-copy-id -i ~/.ssh/id_ed25519.pub alice@192.168.56.50     # ou la variante PowerShell du sujet
 ```
 
 ```text
@@ -50,8 +60,40 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 ```
 
+```text
+# ~/.ssh/config
+Host app
+    HostName 192.168.56.50
+    User alice
+```
+
+À VÉRIFIER sur l'image 26.04 : nom du fichier netplan écrit par l'installateur, et désactivation par l'installateur de la configuration réseau de `cloud-init` (sinon, au redémarrage, `cloud-init` peut réécrire le fichier : créer `/etc/cloud/cloud.cfg.d/99-disable-network-config.cfg` avec `network: {config: disabled}`). Mémoire minimale de l'installateur (2 Go conseillés, comme pour Linux 1).
+
+## Réponses attendues
+
+- **LVM** : les volumes logiques s'agrandissent à chaud (`lvextend -r`), se répartissent sur plusieurs disques, permettent des instantanés (sauvegarde cohérente). L'installateur d'Ubuntu ne donne à `ubuntu-lv` qu'**environ la moitié** du groupe (`sudo vgs`, colonne `VFree`) : la réserve sert à agrandir `/` le jour où il se remplit, ou à créer un volume dédié (`/var/lib/mysql`, `/var/backups`), sans arrêter le serveur.
+- **Console plutôt que SSH** : changer l'adresse de la carte par laquelle on est connecté coupe la session ; si la configuration est fausse, on ne peut plus revenir. **`netplan try`** applique, puis attend une confirmation : sans confirmation (parce qu'on a perdu la main), il **revient tout seul** à l'ancienne configuration après 120 s.
+- **NAT en DHCP** : c'est la carte de sortie vers Internet ; personne ne vient joindre la VM par elle, et VirtualBox lui donne toujours la même adresse (`10.0.2.15`).
+- **Réservation DHCP** : toutes les adresses sont gérées **à un seul endroit** (le serveur DHCP, souvent couplé à l'outil de gestion des adresses, IPAM) : changer une adresse, le DNS ou la passerelle d'un serveur ne demande pas de s'y connecter, et on évite les doublons. C'est aussi le fonctionnement du cloud. Restent en **statique** les serveurs dont dépend le réseau : le serveur DHCP lui-même, les DNS, les passerelles et pare-feu, souvent les contrôleurs de domaine. Ils ne peuvent pas attendre un bail d'un service qu'ils rendent, ou qui dépend d'eux. Dans le module, on garde le DHCP de VirtualBox et une adresse statique pour `app`, qui sera aussi le DNS de Valtorine.
+
+## Pièges fréquents
+
+- Installation automatisée de VirtualBox non désactivée : compte `vboxuser`, mauvais clavier, pas d'OpenSSH.
+- Variante *minimized* choisie : pas de `man`, pas de `vim`.
+- Indentation YAML faite avec des tabulations, ou `addresses` sans le masque `/24`.
+- Passerelle (`routes`, `gateway4`) ajoutée sur `enp0s8` : deux routes par défaut, Internet ne répond plus.
+- Mac à puce Apple : ISO `amd64` qui ne démarre pas ; cartes nommées autrement (`enp0s1`, `enp0s2`…).
+
+## Kit de rattrapage
+
+Le fichier netplan ci-dessus. Pour un étudiant dont l'installation a échoué : une VM installée de secours (`.ova`) sur clé USB.
+
+# Phase 2 — Apache et virtual hosts
+
+## Corrigé
+
 ```bash
-# 1.2 à 1.4
+# 2.1 à 2.3
 sudo apt install apache2
 sudo mkdir -p /var/www/www.valtorine.internal
 echo '<h1>Valtorine — matériel outdoor</h1>' | sudo tee /var/www/www.valtorine.internal/index.html
@@ -60,7 +102,7 @@ sudo apache2ctl configtest && sudo systemctl reload apache2
 ```
 
 ```apache
-# /etc/apache2/sites-available/www.valtorine.internal.conf — état de fin de phase 1
+# /etc/apache2/sites-available/www.valtorine.internal.conf — état de fin de phase 2
 <VirtualHost *:80>
     ServerName www.valtorine.internal
     DocumentRoot /var/www/www.valtorine.internal
@@ -81,7 +123,7 @@ sudo apache2ctl configtest && sudo systemctl reload apache2
 ```
 
 ```apache
-# /etc/apache2/sites-available/000-default.conf — 1.5
+# /etc/apache2/sites-available/000-default.conf — 2.4
 <VirtualHost *:80>
     DocumentRoot /var/www/vide
     <Directory /var/www/vide>
@@ -94,11 +136,11 @@ sudo apache2ctl configtest && sudo systemctl reload apache2
 
 ```bash
 sudo mkdir -p /var/www/vide
-# 1.6 — /etc/apache2/conf-available/security.conf (déjà activé) : modifier les valeurs
+# 2.5 — /etc/apache2/conf-available/security.conf (déjà activé) : modifier les valeurs
 #   ServerTokens Prod
 #   ServerSignature Off
 #   TraceEnable Off
-# 1.7
+# 2.6
 sudo htpasswd -c /etc/apache2/htpasswd-valtorine commercial
 sudo chown root:www-data /etc/apache2/htpasswd-valtorine && sudo chmod 640 /etc/apache2/htpasswd-valtorine
 sudo mkdir /var/www/www.valtorine.internal/tarifs
@@ -107,7 +149,7 @@ sudo mkdir /var/www/www.valtorine.internal/tarifs
 ## Réponses attendues
 
 - **Dossiers** : `*-available` contient tout ce qui *peut* être chargé, `*-enabled` des **liens symboliques** vers ce qui l'est. `a2ensite`, `a2enmod`, `a2enconf` créent ces liens, `a2dis*` les retirent : rien n'est modifié dans le contenu, on active et désactive sans perdre la configuration.
-- **Codes HTTP** : 200 page servie · 301 redirection HTTP vers HTTPS (phase 2) · 302 `wp-admin` vers la page de connexion de WordPress · 401 `/tarifs/` sans mot de passe · 403 site par défaut, `docs/` sans listage · 404 `/n-existe-pas` · 500 erreur PHP ou directive invalide dans la configuration · 502 et 503 : backend absent (503 quand `php-fpm` est arrêté, 502 côté nginx au TP2).
+- **Codes HTTP** : 200 page servie · 301 redirection HTTP vers HTTPS (phase 3) · 302 `wp-admin` vers la page de connexion de WordPress · 401 `/tarifs/` sans mot de passe · 403 site par défaut, `docs/` sans listage · 404 `/n-existe-pas` · 500 erreur PHP ou directive invalide dans la configuration · 502 et 503 : backend absent (503 quand `php-fpm` est arrêté, 502 côté nginx au TP2).
 - **`.internal`** : réservé par l'ICANN en 2024 pour les usages privés, il ne sera jamais délégué sur Internet. `.lan` n'est réservé par personne. `.local` est réservé au **mDNS** (Bonjour, Avahi) : le poste interroge le réseau local en multicast au lieu du DNS, d'où des résolutions lentes ou fausses. En entreprise, on prend aussi un sous-domaine d'un domaine qu'on possède (`corp.valtorine.fr`).
 - **Virtual hosts par nom** : le navigateur envoie le nom demandé dans l'en-tête `Host` ; Apache le compare aux `ServerName` / `ServerAlias`. `curl -H "Host: www.valtorine.internal" http://192.168.56.50` renvoie le site vitrine.
 - **Site par défaut** : la page « Apache2 Default Page » d'Ubuntu révèle le serveur, la distribution et l'arborescence de configuration. Les robots balaient par adresse IP : ils ne doivent rien obtenir.
@@ -127,7 +169,7 @@ sudo mkdir /var/www/www.valtorine.internal/tarifs
 
 Le fichier du site et `000-default.conf` ci-dessus, et les trois lignes de `security.conf`.
 
-# Phase 2 — HTTPS avec l'autorité de Valtorine
+# Phase 3 — HTTPS avec l'autorité de Valtorine
 
 ## Corrigé
 
@@ -138,7 +180,7 @@ openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out ca.key && ch
 openssl req -x509 -new -key ca.key -sha256 -days 3650 \
     -subj "/O=Valtorine/CN=Valtorine - CA racine" -out ca.crt
 
-# 2.2 — le serveur
+# 3.2 — le serveur
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out app.key
 openssl req -new -key app.key -subj "/O=Valtorine/CN=www.valtorine.internal" \
     -addext "subjectAltName=DNS:www.valtorine.internal,DNS:intranet.valtorine.internal" -out app.csr
@@ -148,7 +190,7 @@ openssl verify -CAfile ca.crt app.crt
 install -o root -g root -m 600 app.key /etc/ssl/private/app.key
 install -o root -g root -m 644 app.crt /etc/ssl/certs/app.crt
 
-# 2.4 — app fait confiance à sa CA ; copie pour scp vers le poste
+# 3.4 — app fait confiance à sa CA ; copie pour scp vers le poste
 install -m 644 ca.crt /usr/local/share/ca-certificates/valtorine-ca.crt && update-ca-certificates
 install -o alice -m 644 ca.crt /home/alice/valtorine-ca.crt
 ```
@@ -222,7 +264,7 @@ sudo apache2ctl configtest && sudo systemctl reload apache2
 
 Les commandes `openssl` et les deux fichiers Apache ci-dessus.
 
-# Phase 3 — L'intranet
+# Phase 4 — L'intranet
 
 ## Corrigé
 
@@ -239,13 +281,13 @@ SHOW GRANTS FOR 'wp_intranet'@'localhost';
 ```
 
 ```bash
-# 3.2 — PHP-FPM (version de PHP de la 26.04 : À VÉRIFIER, d'où les jokers)
+# 4.2 — PHP-FPM (version de PHP de la 26.04 : À VÉRIFIER, d'où les jokers)
 sudo apt install php-fpm php-mysql php-xml php-mbstring php-curl php-zip php-gd php-intl
 sudo a2enmod proxy_fcgi setenvif
 sudo a2enconf "$(basename /etc/apache2/conf-available/php*-fpm.conf .conf)"
 sudo systemctl reload apache2
 
-# 3.3 — WordPress
+# 4.3 — WordPress
 cd /tmp
 wget https://wordpress.org/latest.tar.gz https://wordpress.org/latest.tar.gz.sha1
 echo "$(cat latest.tar.gz.sha1)  latest.tar.gz" | sha1sum -c
@@ -294,7 +336,7 @@ sudo a2ensite intranet.valtorine.internal && sudo apache2ctl configtest && sudo 
 ```
 
 ```bash
-# 3.4 — phpMyAdmin
+# 4.4 — phpMyAdmin
 sudo apt install phpmyadmin          # apache2 (espace), dbconfig-common : oui
 sudo a2disconf phpmyadmin
 ```
@@ -340,7 +382,7 @@ ssh -N -L 8081:127.0.0.1:8081 app    # sur le poste
 
 Les requêtes SQL, les commandes et les deux fichiers Apache ci-dessus.
 
-# Phase 4 — Sauvegarder, restaurer, échanger
+# Phase 5 — Sauvegarder, restaurer, échanger
 
 ## Corrigé
 
@@ -393,7 +435,7 @@ sudo systemctl enable --now sauvegarde-intranet.timer
 sudo systemctl start sauvegarde-intranet.service
 ls -l /var/backups/intranet/
 
-# 4.2 — restauration
+# 5.2 — restauration
 sudo mariadb -e "CREATE DATABASE intranet CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 zcat /var/backups/intranet/intranet-base-<horodatage>.sql.gz | sudo mariadb intranet
 sudo tar -xzf /var/backups/intranet/intranet-fichiers-<horodatage>.tar.gz \
@@ -401,7 +443,7 @@ sudo tar -xzf /var/backups/intranet/intranet-fichiers-<horodatage>.tar.gz \
 ```
 
 ```bash
-# 4.3 — SFTP pour Transalp
+# 5.3 — SFTP pour Transalp
 sudo groupadd sftp-partenaires
 sudo useradd --no-create-home --home-dir /srv/sftp/transalp --shell /usr/sbin/nologin \
      -G sftp-partenaires transalp
@@ -439,7 +481,7 @@ sudo systemctl reload ssh
 - **Aucun mot de passe** : le script tourne en root, et `mariadb-dump` s'authentifie par `unix_socket`. Un mot de passe dans le script ou dans un `~/.my.cnf` serait lisible par quiconque lit le fichier (sauvegarde du dossier `/usr/local`, erreur de droits, dépôt git) et devrait être changé partout à chaque rotation.
 - **RTO** (*Recovery Time Objective*) : la durée de la restauration mesurée, quelques minutes ici. **RPO** (*Recovery Point Objective*) : les données perdues. Avec une sauvegarde à 2h et une panne à 18h, on perd **16 heures** de travail. Si c'est trop, on sauvegarde plus souvent, ou on réplique la base.
 - **Même disque** : panne du disque ou du serveur, rançongiciel (qui chiffre aussi `/var/backups`), erreur humaine (`rm -rf`, VM supprimée), compromission (l'attaquant efface les sauvegardes avant d'agir). **3-2-1** : 3 copies des données, sur 2 supports différents, dont 1 hors site. On ajoute aujourd'hui 1 copie hors ligne ou immuable et 0 erreur à la restauration testée (3-2-1-1-0).
-- **FTP** : identifiants **et** fichiers en clair (comme le Basic de la phase 1). Deux connexions, contrôle sur le port 21 et données sur un port négocié (mode actif ou passif) : le pare-feu doit ouvrir une plage de ports ou comprendre le protocole. SFTP passe dans la seule connexion SSH, chiffrée, sur le port 22.
+- **FTP** : identifiants **et** fichiers en clair (comme le Basic de la phase 2). Deux connexions, contrôle sur le port 21 et données sur un port négocié (mode actif ou passif) : le pare-feu doit ouvrir une plage de ports ou comprendre le protocole. SFTP passe dans la seule connexion SSH, chiffrée, sur le port 22.
 - **Chroot appartenant à root** : un utilisateur qui peut écrire à la racine de sa prison peut y créer un faux `/etc` ou des liens vers des programmes `setuid`, et tromper un programme lancé en root dans la prison : c'est la technique classique d'évasion de chroot. `sshd` refuse donc de démarrer la session si le chemin n'est pas à root et non modifiable par d'autres (« bad ownership or modes for chroot directory »).
 - **Clé hors du compte** : si la clé était dans un dossier que le partenaire peut atteindre, il pourrait ajouter des clés (pour un tiers, pour un sous-traitant) sans que Valtorine le sache. Avec `/etc/ssh/authorized_keys/%u` à root, **seul l'administrateur décide** qui entre, et retirer un partenaire revient à supprimer un fichier.
 

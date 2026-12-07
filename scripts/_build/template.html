@@ -16,7 +16,7 @@ $endfor$
   /* Pied de page imprimé (Chrome ≥ 131 : boîtes de marge @page). La couverture n'en a pas. */
   @page {
     @bottom-left   { content: "$pagetitle$"; }
-    @bottom-center { content: "$if(client)$$client$$else$ELIDEN$endif$$if(annee)$ · $annee$$endif$$if(version)$ · v$version$$endif$"; }
+    @bottom-center { content: "$if(client)$$client$$else$ELIDEN$endif$$if(annee)$ · $annee$$endif$$if(version)$ · v$version$$endif$$if(droits-court)$ · © $droits-court$$endif$"; }
     @bottom-right  { content: counter(page) " / " counter(pages); }
   }
 </style>
@@ -38,6 +38,9 @@ $endfor$
     <p class="couverture-infos">$if(annee)$<span>$annee$</span>$endif$$if(auteur)$<span>$for(auteur)$$auteur$$sep$, $endfor$</span>$endif$$if(date)$<span>$date$</span>$endif$$if(version)$<span>Version $version$</span>$endif$</p>
   </div>
 </header>
+$if(droits-titulaire)$
+<p class="droits">© $annee$ $droits-titulaire$. Tous droits réservés, sauf mentions contraires.$if(droits-mention)$ $droits-mention$$endif$</p>
+$endif$
 
 $if(include-before)$
 <section class="avant-propos">

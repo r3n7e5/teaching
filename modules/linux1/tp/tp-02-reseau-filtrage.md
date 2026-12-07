@@ -104,7 +104,7 @@ Dans VirtualBox :
 Configurez les adresses avec netplan (un fichier dans `/etc/netplan/`, appliqué avec `sudo netplan try`) :
 
 - `gw` : `10.42.10.1/24` sur la nouvelle interface ;
-- `client` (par la console VirtualBox) : `10.42.10.30/24`, passerelle `10.42.10.1`, DNS `9.9.9.9`. Remplacez la configuration existante (`ls /etc/netplan/`) : l'ancienne décrit des cartes qui ont changé.
+- `client` (par la console VirtualBox) : `10.42.10.30/24`, passerelle `10.42.10.1`, DNS `8.8.8.8`. Remplacez la configuration existante (`ls /etc/netplan/`) : l'ancienne décrit des cartes qui ont changé.
 
 Ajoutez `client` à votre `~/.ssh/config`, en passant par `gw` (`ProxyJump`), et vérifiez `ssh client`.
 
@@ -114,7 +114,7 @@ Depuis `client`, testez :
 
 ```bash
 ping -c 2 10.42.10.1
-ping -c 2 9.9.9.9
+ping -c 2 8.8.8.8
 ```
 
 Le second échoue. Activez le routage sur `gw` **de façon permanente** (un fichier dans `/etc/sysctl.d/`), puis recommencez, en observant le trafic sur l'interface NAT de `gw` :
@@ -318,24 +318,35 @@ Avant de partir, InfoGérance Express a laissé « le pare-feu de la passerelle,
 Votre mission : **le reprendre**. Le lire, le mettre à l'épreuve, le corriger, et prouver que la politique de 2.1 est appliquée.
 
 ::: attention
-**Filet de sécurité** : avant d'appliquer un jeu de règles sur une machine distante, programmez son annulation automatique, et annulez-la une fois la connexion vérifiée. Gardez la console VirtualBox de `gw` ouverte.
+Gardez la **console VirtualBox de `gw` ouverte** : si une règle coupe votre session SSH, la console reste votre accès. Et vérifiez toujours la syntaxe avant d'appliquer :
 
 ```bash
-sudo systemd-run --on-active=3min /usr/sbin/nft flush ruleset
-sudo nft -c -f /etc/nftables.conf      # vérification de syntaxe, sans appliquer
-sudo nft -f /etc/nftables.conf
-systemctl list-timers 'run-*'          # puis : sudo systemctl stop run-<…>.timer
+sudo nft -c -f /etc/nftables.conf      # vérification, sans rien appliquer
+sudo nft -f /etc/nftables.conf         # application
+sudo nft list ruleset                  # ce qui est réellement chargé
 ```
 :::
 
-Prenez un snapshot de `gw`, copiez le fichier depuis votre poste, installez-le comme configuration de `gw` et appliquez-le avec le filet de sécurité :
+Prenez un snapshot de `gw`, copiez le fichier depuis votre poste, installez-le comme configuration de `gw` et appliquez-le :
 
 ```bash
 scp nftables-prestataire.conf gw:/tmp/                      # sur votre poste
 sudo cp /tmp/nftables-prestataire.conf /etc/nftables.conf   # sur gw
 ```
 
-Vérifiez que « ça marche » : depuis `client`, `curl -sI https://www.debian.org | head -1` répond.
+Vérifiez que « ça marche » : depuis `client`, `curl -sSI https://www.debian.org | head -1` répond.
+
+::: info
+**En production**, sur un serveur distant sans console, on programme l'annulation automatique des règles **avant** de les appliquer, puis on l'annule une fois la connexion vérifiée : si la session est coupée, les règles s'effacent toutes seules quelques minutes plus tard.
+
+```bash
+sudo systemd-run --on-active=3min /usr/sbin/nft flush ruleset   # filet : tout effacer dans 3 min
+sudo nft -f /etc/nftables.conf
+sudo systemctl stop run-<…>.timer                               # connexion vérifiée : on annule
+```
+
+Dans ce TP, la console VirtualBox suffit : inutile de le faire.
+:::
 
 ## 2.3 Lire avant de tester
 
@@ -353,10 +364,10 @@ Lancez chaque test et notez dans votre journal le résultat **obtenu**. Le résu
 
 | # | Où | Test | Résultat attendu |
 |-|------|------------------------|------------------------|
-| 1 | `client` | `curl -sI https://www.debian.org` | **autorisé** : première ligne `HTTP/… 200` |
-| 2 | `client` | `ping -c 2 9.9.9.9` | **autorisé** : 2 réponses |
+| 1 | `client` | `curl -sSI https://www.debian.org` | **autorisé** : première ligne `HTTP/… 200` |
+| 2 | `client` | `ping -c 2 8.8.8.8` | **autorisé** : 2 réponses |
 | 3 | `client` | `dig +short www.debian.org` | **autorisé** : des adresses IP |
-| 4 | `client` | `nc -vz -w 3 9.9.9.9 22` | **refusé** : `timed out` |
+| 4 | `client` | `nc -vz -w 3 8.8.8.8 22` | **refusé** : `timed out` |
 | 5 | `client` | `nc -vz -w 3 10.42.10.1 22` | **refusé** : `timed out` (pas de SSH vers `gw` depuis le LAN) |
 | 6 | `client` | `ping -c 2 192.168.56.1` | **refusé** : 100 % de pertes (le LAN n'a rien à faire sur le réseau d'administration) |
 | 7 | `client` | `ping -6 -c 2 <fe80:: de gw>%<interface>` | **refusé** : 100 % de pertes (l'adresse `fe80::` de `gw` : `ip -6 -br address` sur `gw`) |
@@ -373,7 +384,7 @@ Un résultat différent de l'attendu ? Avant de conclure, relancez le test : une
 
 Corrigez `/etc/nftables.conf` pour appliquer **exactement** la politique de 2.1 : une table `inet` (IPv4 et IPv6), des chaînes `input` et `forward` en politique `drop` qui acceptent d'abord les connexions établies, les seuls flux de la politique, et des refus **journalisés** (`log prefix …`). Gardez le fichier lisible : variables (`define`), une règle par flux, des commentaires **vrais**.
 
-Appliquez avec le filet de sécurité, relancez **tous** les tests de 2.4 : chaque résultat obtenu doit être le résultat attendu. Rendez les règles permanentes (`nftables.service`) et vérifiez après un redémarrage de `gw`.
+Vérifiez la syntaxe, appliquez, relancez **tous** les tests de 2.4 : chaque résultat obtenu doit être le résultat attendu. Rendez les règles permanentes (`nftables.service`) et vérifiez après un redémarrage de `gw`.
 
 ❓ Pourquoi la règle `ct state established,related` est-elle la première ? Quel symptôme du fichier d'origine son absence expliquait-elle ?
 
@@ -508,7 +519,7 @@ Depuis `client` (console VirtualBox : `client` n'est plus joignable en SSH, `gw`
 
 ```bash
 ping -c 2 10.42.10.1                           # pfSense répond-il ?
-curl -sI https://www.debian.org | head -1     # client sort-il ?
+curl -sSI https://www.debian.org | head -1    # client sort-il ?
 ```
 
 Dans pfSense, regardez *Firewall › Rules*, onglet par onglet, et *Firewall › NAT › Outbound*.
@@ -552,11 +563,11 @@ Lancez chaque test et notez le résultat **obtenu**, comme en phase 2 :
 
 | # | Où | Test | Résultat attendu |
 |-|------|------------------------|------------------------|
-| 1 | `client` (console) | `curl -sI https://www.debian.org` | **autorisé** : première ligne `HTTP/… 200` |
-| 2 | `client` | `ping -c 2 9.9.9.9` | **autorisé** : 2 réponses |
+| 1 | `client` (console) | `curl -sSI https://www.debian.org` | **autorisé** : première ligne `HTTP/… 200` |
+| 2 | `client` | `ping -c 2 8.8.8.8` | **autorisé** : 2 réponses |
 | 3 | `client` | `dig +short www.debian.org @10.42.10.1` | **autorisé** : des adresses IP (DNS par pfSense) |
-| 4 | `client` | `dig +short www.debian.org @9.9.9.9` | **refusé** : `timed out` (DNS direct vers Internet) |
-| 5 | `client` | `nc -vz -w 3 9.9.9.9 22` | **refusé** : `timed out` |
+| 4 | `client` | `dig +short www.debian.org @8.8.8.8` | **refusé** : `timed out` (DNS direct vers Internet) |
+| 5 | `client` | `nc -vz -w 3 8.8.8.8 22` | **refusé** : `timed out` |
 | 6 | votre poste | `https://192.168.56.2` dans le navigateur | **autorisé** : l'interface web répond toujours |
 | 7 | pfSense | *Status › System Logs › Firewall* | les tests 4 et 5 y apparaissent comme **refus** |
 

@@ -320,3 +320,29 @@ section.image h2 { position: absolute; left: 80px; top: 40px; }
 section.image p { margin: 0; }
 section.image img { max-width: 100%; max-height: 590px; }
 section.image p:has(img) + p { margin-top: 10px; font-size: 16px; color: var(--gris); }
+
+/* Dernière diapo « Avez-vous des questions ? » (ajoutée par slides.py), mention de droits en petit en bas */
+section.fin { background: var(--nuit); color: var(--ecru); justify-content: center; padding-left: 120px; }
+section.fin::before { display: none; }
+section.fin h1 { margin: 0; font-size: 72px; color: var(--ecru); }
+section.fin h1::after {
+  content: "";
+  display: block;
+  width: 110px;
+  height: 16px;
+  margin-top: 26px;
+  background:
+    linear-gradient(var(--ambre), var(--ambre)) 0 0 / 100% 6px no-repeat,
+    linear-gradient(var(--ecru), var(--ecru)) 0 100% / 62% 6px no-repeat;
+}
+section.fin .droits {
+  position: absolute;
+  left: 120px;
+  right: 80px;
+  bottom: 36px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #8fa8ae;
+}
+section.fin .droits p { margin: 0; }
+section.fin .droits strong { color: var(--ecru); }

@@ -90,19 +90,33 @@ def render(deck: Path, fmt: str, npx: str, etudiant: bool = False) -> None:
     out = DIST / deck.parent.relative_to(REPO) / f'{deck.stem}{suffixe}.{fmt}'
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    source = deck
+    texte = deck.read_text(encoding='utf-8')
     if etudiant:
-        texte, retirees = version_etudiant(deck.read_text(encoding='utf-8'))
-        # Copie temporaire à côté du deck : les chemins relatifs des images restent valides.
-        source = deck.with_name(f'.{deck.stem}.etudiant.md')
-        source.write_text(texte, encoding='utf-8')
+        texte, retirees = version_etudiant(texte)
         print(f'  version étudiant : {retirees} diapo(s) formateur retirée(s)')
+    texte += diapo_droits(meta)
+    # Copie temporaire à côté du deck : les chemins relatifs des images restent valides.
+    source = deck.with_name(f'.{deck.stem}{suffixe}.rendu.md')
+    source.write_text(texte, encoding='utf-8')
     try:
         _marp(source, out, fmt, npx, meta)
     finally:
-        if etudiant:
-            source.unlink(missing_ok=True)
+        source.unlink(missing_ok=True)
     print(f'{meta.get("title", deck.stem)}\n  {fmt.upper():4} : {out.relative_to(REPO)}')
+
+
+def diapo_droits(meta: dict[str, str]) -> str:
+    """Dernière diapo « Avez-vous des questions ? », avec la mention de droits en petit en bas
+    si module.yaml définit droits-titulaire."""
+    titulaire = meta.get('droits-titulaire')
+    droits = ''
+    if titulaire:
+        annee = f"{meta['annee']} " if meta.get('annee') else ''
+        droits = ('<div class="droits">\n\n'
+                  f'**© {annee}{titulaire}.** Tous droits réservés, sauf mentions contraires. '
+                  f"{meta.get('droits-mention', '')}\n\n</div>\n")
+    return ('\n\n---\n\n<!-- _class: fin -->\n<!-- _paginate: skip -->\n\n'
+            f'# Avez-vous des questions ?\n\n{droits}')
 
 
 def _marp(deck: Path, out: Path, fmt: str, npx: str, meta: dict[str, str]) -> None:
@@ -112,14 +126,36 @@ def _marp(deck: Path, out: Path, fmt: str, npx: str, meta: dict[str, str]) -> No
         cmd = [npx, '-y', MARP, str(deck), '--theme', str(theme), '--html', '--allow-local-files',
                f'--{fmt}', '-o', str(out)]
         out.unlink(missing_ok=True)
-        # npx échoue parfois sans rien afficher (cache npm encore verrouillé) : une seconde tentative suffit.
-        for _ in range(2):
-            result = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
-            if result.returncode == 0 and out.is_file():
+        # npx échoue parfois sans rien afficher (cache npm encore verrouillé), ou Marp reste bloqué
+        # sans rien produire : délai de 2 min par tentative, puis nouvel essai.
+        # Sortie dans un fichier, pas dans un tube : sous Windows, Chrome (petit-enfant) garde le tube ouvert
+        # et Python attendrait sa fermeture indéfiniment.
+        journal = ''
+        for _ in range(3):
+            with tempfile.TemporaryFile() as log:
+                proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
+                try:
+                    code = proc.wait(timeout=120)
+                except subprocess.TimeoutExpired:
+                    tuer_arborescence(proc)
+                    print('  Marp bloqué depuis 2 min : nouvel essai.')
+                    continue
+                log.seek(0)
+                journal = log.read().decode('utf-8', errors='replace')
+            if code == 0 and out.is_file():
                 break
         else:
-            print(result.stdout, result.stderr)
-            sys.exit(f'[ERREUR] Marp a échoué (code {result.returncode}), voir le message ci-dessus.')
+            print(journal)
+            sys.exit('[ERREUR] Marp a échoué, voir le message ci-dessus.')
+
+
+def tuer_arborescence(proc: subprocess.Popen) -> None:
+    """Arrête npx et tout ce qu'il a lancé (node, Chrome)."""
+    if sys.platform == 'win32':
+        subprocess.run(['taskkill', '/T', '/F', '/PID', str(proc.pid)], capture_output=True)
+    else:
+        proc.kill()
+    proc.wait()
 
 
 def build_theme(meta: dict[str, str]) -> str:
@@ -128,6 +164,8 @@ def build_theme(meta: dict[str, str]) -> str:
     css = re.sub(r'url\("(fonts/[^"]+)"\)', lambda m: f'url("{data_uri(BUILD / m.group(1))}")', css)
 
     pied = ' · '.join(x for x in ('ELIDEN', meta.get('client'), meta.get('annee')) if x)
+    if meta.get('droits-court'):
+        pied = f'© {pied}'
     bas_couverture = ' · '.join(x for x in (meta.get('client'), meta.get('annee')) if x)
     css += '\n/* ---- Généré par slides.py ---- */\n'
     css += f'section::before {{ content: {css_string(pied)}; }}\n'

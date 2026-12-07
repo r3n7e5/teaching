@@ -3,6 +3,7 @@ title: "TP 2 — Lire une fonction"
 sous-titre: "Travaux pratiques"
 version: "2.0"
 numerotation: false
+docx: true          # version Word à remplir et à rendre, en plus du PDF
 ---
 
 ::: objectifs

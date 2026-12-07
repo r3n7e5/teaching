@@ -5,6 +5,7 @@ numerotation: false
 ---
 
 ::: objectifs
+- Installer un serveur Linux, lui donner une adresse fixe et un accès d'administration sûr.
 - Servir plusieurs sites avec Apache, et ne rien montrer de plus que nécessaire.
 - Mettre en place HTTPS avec l'autorité de certification de l'entreprise.
 - Installer une application PHP et sa base de données au moindre privilège.
@@ -14,25 +15,25 @@ numerotation: false
 :::
 
 ::: prerequis
-Linux 1 : comptes et `sudoers.d`, SSH par clé et tunnel `-L`, systemd (unités, timers). La VM `app` (Ubuntu Server 26.04 LTS) importée dans VirtualBox.
+Notions supposées connues, rappelées au fil du TP : comptes et `sudo`, SSH par clé et tunnel `-L`, systemd (unités, timers). VirtualBox installé, avec un réseau privé hôte en `192.168.56.1`. L'ISO **Ubuntu Server 26.04 LTS** (environ 3 Go) téléchargée **avant la séance** : le wifi de l'école ne permet pas de la télécharger à vingt en même temps.
 :::
 
 # Contexte
 
-Grâce à vous, **Valtorine** a repris la main sur son informatique. La direction veut maintenant ses propres services :
+**Valtorine**, PME de 40 salariés qui distribue du matériel outdoor, a remis de l'ordre dans son informatique. La direction veut maintenant ses propres services :
 
 - un **site vitrine**, `www.valtorine.internal` ;
 - un **intranet** pour les 40 salariés (actualités, procédures), `intranet.valtorine.internal` ;
 - un **dépôt de fichiers** pour le transporteur **Transalp**, qui envoie chaque jour ses bons de livraison. Il les envoie aujourd'hui par FTP, sur un vieux serveur que personne n'ose éteindre.
 
-Votre mission dans ce TP : **construire le serveur d'application** `app`, qui portera ces services.
+Votre mission dans ce TP : **construire le serveur d'application** `app`, qui portera ces services. Comme tout nouveau serveur, il est d'abord monté sur un **réseau de préproduction**, en accès direct depuis votre poste ; il rejoindra la zone des serveurs, derrière le pare-feu, une fois validé.
 
 | Machine | Rôle | Adresse (réseau host-only) |
 |---|---|---|
 | votre poste | poste d'administration | `192.168.56.1` |
 | `app` | serveur d'application : web, base de données, SFTP | `192.168.56.50` |
 
-`app` a deux cartes : NAT (accès Internet) et host-only (`192.168.56.0/24`). Elle est livrée avec votre compte `alice`, membre du groupe `admins` qui a les droits sudo (mot de passe donné en séance). Le DNS interne viendra au TP2 : d'ici là, les noms se résolvent par le fichier `hosts` de votre poste.
+Vous installez `app` vous-même, en phase 1. Elle aura deux cartes : NAT (accès Internet) et host-only (`192.168.56.0/24`). Le DNS interne viendra au TP2 : d'ici là, les noms se résolvent par le fichier `hosts` de votre poste.
 
 ::: attention
 **Gardez toujours une session ouverte** quand vous modifiez la configuration SSH ou Apache : c'est elle qui vous sauvera si vous vous enfermez dehors. **Testez toujours une configuration avant de l'appliquer** (`sshd -t`, `apache2ctl configtest`).
@@ -44,22 +45,107 @@ Votre mission dans ce TP : **construire le serveur d'application** `app`, qui po
 **IA** : essayez d'abord par vous-même, comprenez avant d'exécuter, ne donnez jamais la main à un agent sur vos VM, ne confiez rien de sensible (ni clé, ni mot de passe, ni fichier de configuration réel).
 :::
 
-# Phase 1 — Apache et virtual hosts [1h30]{.points}
+# Phase 1 — Installer le serveur [1h]{.points}
 
-## 1.1 Remise en route
+## 1.1 La machine virtuelle
 
-Comme au TP1 de Linux 1, et en moins de 15 minutes :
+Dans VirtualBox, créez la VM `app` :
 
-- installez votre clé publique dans le compte `alice` de `app` ;
-- ajoutez à votre `~/.ssh/config` une entrée `Host app` pour que `ssh app` suffise ;
-- créez `/etc/ssh/sshd_config.d/10-durcissement.conf` : root interdit, mot de passe et clavier interactif refusés ;
-- vérifiez avec `sudo sshd -T`, appliquez, puis prouvez depuis votre poste que le mot de passe est refusé.
+| Réglage | Valeur |
+|---|---|
+| ISO | Ubuntu Server 26.04 LTS, en cochant **« Ignorer l'installation automatisée »** : sinon VirtualBox installe à votre place, avec ses propres choix |
+| Mémoire, processeurs | 2 Go et 2 processeurs **pendant l'installation** ; vous passerez à 1 Go et 1 processeur ensuite |
+| Disque | VDI dynamiquement alloué, 25 Go (seule la place réellement écrite est consommée) |
+| Réseau | carte 1 **NAT** (Internet) ; carte 2 **réseau privé hôte** (*host-only*), adaptateur en `192.168.56.1` |
+
+::: attention
+**Mac à puce Apple (M1 à M4)** : l'ISO `amd64` ne démarre pas. Prenez l'ISO **`arm64`** d'Ubuntu Server 26.04, et repérez le nom de vos cartes réseau (`ip -br link`) : il diffère de celui du sujet (`enp0s8`). Signalez-vous au formateur.
+:::
+
+## 1.2 L'installation
+
+| Écran | Choix | Pourquoi |
+|---|---|---|
+| Langue | **English** | messages et journaux en anglais, comme en production : une erreur se cherche plus facilement |
+| Clavier | **French**, variante **French** (AZERTY) | |
+| Type | **Ubuntu Server**, pas *(minimized)* | la version minimisée retire les pages `man` |
+| Réseau | laisser par défaut (DHCP sur les deux cartes) | l'adresse fixe se règle après, en 1.3 |
+| Stockage | *Use an entire disk*, **LVM coché** | ❓ à expliquer plus bas |
+| Profil | nom du serveur **`app`**, utilisateur **`alice`**, un mot de passe solide | `alice` sera votre compte d'administration, avec `sudo` |
+| Ubuntu Pro | *Skip for now* | |
+| SSH | **Install OpenSSH server** coché, sans import de clé | on installera la vôtre en 1.4 |
+| Snaps proposés | aucun | un serveur n'installe que ce dont il a besoin |
+
+À la fin, *Reboot now*. Éteignez la VM, passez-la à **1 Go et 1 processeur**, redémarrez-la et connectez-vous **dans la console** de VirtualBox.
+
+```bash
+lsb_release -a; hostnamectl
+sudo lvs; df -h /
+ip -br address
+```
+
+❓ Pourquoi LVM sur un serveur ? Quelle place l'installateur a-t-il laissée libre dans le groupe de volumes (`sudo vgs`), et à quoi peut-elle servir ?
+
+## 1.3 Une adresse fixe
+
+Un serveur ne change pas d'adresse : les clients, le DNS et les règles de pare-feu en dépendent. La carte host-only (`enp0s8`) a reçu une adresse par DHCP ; donnez-lui l'adresse fixe **`192.168.56.50/24`**.
+
+La configuration réseau d'Ubuntu Server est décrite par **netplan**, en YAML, dans `/etc/netplan/`. Modifiez le fichier existant pour que `enp0s8` n'utilise plus DHCP et porte l'adresse fixe, puis appliquez **avec filet** :
+
+```bash
+sudo netplan try        # applique, et annule tout seul sans confirmation sous 120 s
+ip -br address
+```
+
+❓ Pourquoi faire ce changement depuis la console de VirtualBox, et pas en SSH ? Que fait `netplan try` de plus que `netplan apply` ?
+
+❓ La carte NAT, elle, reste en DHCP : pourquoi n'est-ce pas gênant ?
+
+❓ En entreprise, la plupart des serveurs reçoivent plutôt une **adresse réservée par le serveur DHCP** (toujours la même, attribuée selon l'adresse MAC). Quel avantage par rapport à une adresse statique écrite sur chaque serveur ? Quels serveurs doivent quand même rester en statique ?
+
+## 1.4 L'accès d'administration
+
+Le serveur répond sur son adresse fixe : on sécurise maintenant l'accès d'administration. Désormais, vous travaillez **depuis votre poste**, en SSH, et plus dans la console de VirtualBox. Sur votre poste :
+
+```bash
+ssh-keygen -t ed25519 -C "alice@valtorine"          # si vous n'avez pas déjà une clé
+ssh-copy-id -i ~/.ssh/id_ed25519.pub alice@192.168.56.50
+```
+
+```powershell
+# Windows (PowerShell) : ssh-copy-id n'existe pas
+Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub | ssh alice@192.168.56.50 "umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys"
+```
+
+Ajoutez à votre `~/.ssh/config` (sous Windows : `%USERPROFILE%\.ssh\config`) une entrée pour que `ssh app` suffise :
+
+```text
+Host app
+    HostName 192.168.56.50
+    User alice
+```
+
+Sur `app`, créez `/etc/ssh/sshd_config.d/10-durcissement.conf` qui interdit la connexion de `root` (`PermitRootLogin`) et l'authentification par mot de passe et par clavier interactif (`PasswordAuthentication`, `KbdInteractiveAuthentication`). Puis :
+
+```bash
+sudo sshd -t && sudo sshd -T | grep -Ei 'permitrootlogin|passwordauthentication|kbdinteractive'
+sudo systemctl reload ssh
+ssh -o PubkeyAuthentication=no app        # depuis le poste : doit être refusé
+```
+
+
+## 1.5 Un point de retour
+
+Éteignez `app` et prenez un **instantané** (*snapshot*) nommé `installation-propre`. Il vous servira de filet de sécurité pendant tout le module, et de modèle pour le second serveur du TP2.
 
 ::: astuce
 **Pour aller plus loin, tout au long du module** : chaque phase se termine par une piste **Ansible**. Le TP3 vous apprendra à écrire des playbooks ; ceux qui en écrivent dès maintenant arriveront au TP3 avec de l'avance. La règle de l'IA reste la même : relisez chaque tâche avant de l'exécuter.
 :::
 
-## 1.2 Premiers pas
+
+# Phase 2 — Apache et virtual hosts [1h30]{.points}
+
+## 2.1 Premiers pas
 
 Installez le paquet `apache2`, puis observez :
 
@@ -81,7 +167,7 @@ apache2ctl -M        # les modules chargés
 | 401, 403, 404 | … | … |
 | 500, 502, 503 | … | … |
 
-## 1.3 Les noms
+## 2.2 Les noms
 
 En attendant le DNS du TP2, ajoutez au fichier `hosts` de votre poste :
 
@@ -93,7 +179,7 @@ Sous Windows, ce fichier est `C:\Windows\System32\drivers\etc\hosts` : ouvrez le
 
 ❓ Pourquoi un domaine en `.internal` plutôt qu'en `.lan` ou en `.local` ? Cherchez ce que l'ICANN a décidé en 2024, et ce que `.local` déclenche sur un réseau.
 
-## 1.4 Le site vitrine
+## 2.3 Le site vitrine
 
 Créez le site `www.valtorine.internal` :
 
@@ -109,7 +195,7 @@ curl -I http://www.valtorine.internal
 
 ❓ Comment Apache sait-il quel site servir, alors que tous les sites partagent la même adresse IP et le même port ? Prouvez-le avec `curl -H "Host: …" http://192.168.56.50`.
 
-## 1.5 Le site par défaut
+## 2.4 Le site par défaut
 
 Ouvrez `http://192.168.56.50` dans votre navigateur, par l'adresse IP et non plus par le nom.
 
@@ -117,7 +203,7 @@ Ouvrez `http://192.168.56.50` dans votre navigateur, par l'adresse IP et non plu
 
 Remplacez le site par défaut (`000-default`) par un site qui **refuse** toute requête dont le nom n'est pas connu, avec une racine vide et un `Require all denied`. Vérifiez que `www.valtorine.internal` répond toujours.
 
-## 1.6 Montrer le moins possible
+## 2.5 Montrer le moins possible
 
 Créez `/var/www/www.valtorine.internal/docs/` avec deux fichiers PDF ou texte, **sans** `index.html`, et ouvrez `http://www.valtorine.internal/docs/`.
 
@@ -134,7 +220,7 @@ curl -X TRACE -I http://www.valtorine.internal
 
 ❓ Avant et après : que donnait l'en-tête `Server`, et que donne-t-il maintenant ? Pourquoi est-ce utile, même si un attaquant déterminé finira par identifier Apache ?
 
-## 1.7 Une zone protégée
+## 2.6 Une zone protégée
 
 L'équipe commerciale veut une page `/tarifs/` réservée, sur le site vitrine. Protégez-la par **authentification HTTP Basic** :
 
@@ -155,11 +241,11 @@ sudo tcpdump -i enp0s8 -A -l port 80 | grep -i authorization
 **Pour aller plus loin** : écrivez un playbook Ansible qui installe Apache, dépose `www.valtorine.internal.conf` et la page d'accueil, et recharge Apache **seulement si** la configuration a changé (*handler*). Le poste de contrôle Ansible sera `proxy`, au TP2 ; d'ici là, Ansible peut tourner sur `app` elle-même (`ansible-playbook -c local`).
 :::
 
-# Phase 2 — HTTPS avec l'autorité de Valtorine [1h30]{.points}
+# Phase 3 — HTTPS avec l'autorité de Valtorine [1h30]{.points}
 
 Les sites de Valtorine sont internes : un certificat public (Let's Encrypt) est impossible pour un nom en `.internal`. Valtorine aura donc **sa propre autorité de certification** (CA), à laquelle les postes de l'entreprise feront confiance.
 
-## 2.1 L'autorité de certification
+## 3.1 L'autorité de certification
 
 Travaillez en root dans `/root/pki`, un dossier que personne d'autre ne peut lire :
 
@@ -182,7 +268,7 @@ openssl x509 -in ca.crt -noout -text | less
 
 ❓ La clé de la CA est ici sur un serveur web. Que pourrait faire un attaquant qui la vole ? En entreprise, où la garderiez-vous ?
 
-## 2.2 Le certificat du serveur
+## 3.2 Le certificat du serveur
 
 Produisez pour `app` :
 
@@ -201,7 +287,7 @@ openssl x509 -in app.crt -noout -ext subjectAltName -dates
 
 ❓ Les certificats publics sont limités à 200 jours depuis mars 2026, et le seront à 47 jours en 2029. Pourquoi raccourcir autant leur durée ? Qu'est-ce que cela impose aux administrateurs ?
 
-## 2.3 Apache en HTTPS
+## 3.3 Apache en HTTPS
 
 - activez les modules `ssl` et `headers` ;
 - passez `www.valtorine.internal` en HTTPS (port 443) avec votre certificat ;
@@ -213,7 +299,7 @@ curl -I http://www.valtorine.internal          # quel code ?
 curl -I https://www.valtorine.internal         # quelle erreur ? pourquoi ?
 ```
 
-## 2.4 Faire confiance à la CA
+## 3.4 Faire confiance à la CA
 
 Le navigateur et `curl` refusent votre certificat : ils ne connaissent pas votre CA. Distribuez-la :
 
@@ -228,7 +314,7 @@ openssl s_client -connect 192.168.56.50:443 -servername www.valtorine.internal <
 
 ❓ À quoi sert l'option `-servername` (**SNI**) ? Que se passe-t-il sans elle quand un serveur héberge plusieurs sites en HTTPS ?
 
-❓ Relancez la capture `tcpdump` de la phase 1, cette fois sur le port 443, pendant une connexion à `/tarifs/`. Que voyez-vous ?
+❓ Relancez la capture `tcpdump` de la phase 2, cette fois sur le port 443, pendant une connexion à `/tarifs/`. Que voyez-vous ?
 
 ❓ Vous venez d'ajouter une CA racine sur votre poste. Pour quels sites cette CA peut-elle désormais produire des certificats que votre navigateur acceptera ? Quel risque cela représente-t-il, et pour qui ?
 
@@ -247,11 +333,11 @@ openssl s_client -connect 192.168.56.50:443 -servername www.valtorine.internal <
 **Pour aller plus loin** : recréez une CA avec l'extension **Name Constraints** (`permitted;DNS:.valtorine.internal`). Signez avec elle un certificat pour `www.google.com` et montrez que `curl` le refuse, même avec la CA installée. Cela répond-il à la dernière question ? Côté Ansible : le module `community.crypto.x509_certificate` sait produire clés, demandes et certificats.
 :::
 
-# Phase 3 — L'intranet [1h30]{.points}
+# Phase 4 — L'intranet [1h30]{.points}
 
 L'intranet sera un **WordPress**, l'outil le plus répandu pour ce type de site : il lui faut PHP et une base de données.
 
-## 3.1 La base de données
+## 4.1 La base de données
 
 Installez `mariadb-server`, puis :
 
@@ -275,7 +361,7 @@ Créez pour l'intranet :
 
 Vérifiez avec `SHOW GRANTS FOR …`, puis connectez-vous avec ce compte et essayez `SHOW DATABASES;`.
 
-## 3.2 PHP
+## 4.2 PHP
 
 Ubuntu propose deux façons de faire tourner PHP avec Apache : le module `mod_php`, chargé dans Apache, ou **PHP-FPM**, un service séparé à qui Apache transmet les requêtes. Installez la seconde :
 
@@ -293,7 +379,7 @@ Créez `info.php` contenant `<?php phpinfo();` à la racine du site vitrine, ouv
 
 ❓ Quel avantage a PHP-FPM sur `mod_php` quand plusieurs applications partagent un serveur ?
 
-## 3.3 WordPress
+## 4.3 WordPress
 
 Téléchargez WordPress depuis le site officiel et **vérifiez son intégrité** avant de l'installer :
 
@@ -309,7 +395,7 @@ Installez-le dans `/var/www/intranet.valtorine.internal/`, avec ces droits :
 - `www-data` peut écrire **uniquement** dans `wp-content/uploads/` (les images de l'intranet), et **aucun script PHP** ne peut s'exécuter depuis ce dossier ;
 - `wp-config.php`, créé à partir de `wp-config-sample.php` avec les paramètres de la base et des clés uniques (`https://api.wordpress.org/secret-key/1.1/salt/`), n'est lisible que par root et le groupe `www-data`.
 
-Créez le virtual host `intranet.valtorine.internal`, directement en HTTPS (le certificat de la phase 2 couvre déjà ce nom), avec la même redirection depuis le port 80.
+Créez le virtual host `intranet.valtorine.internal`, directement en HTTPS (le certificat de la phase 3 couvre déjà ce nom), avec la même redirection depuis le port 80.
 
 Terminez l'installation dans le navigateur. Le compte administrateur de WordPress ne s'appelle **pas** `admin`. Publiez une page « Qui sommes-nous ? » et un article « Bienvenue sur l'intranet ».
 
@@ -317,7 +403,7 @@ Terminez l'installation dans le navigateur. Le compte administrateur de WordPres
 
 ❓ Pourquoi interdire l'exécution de PHP dans `uploads/` ? Imaginez ce que dépose un attaquant qui trouve une faille dans le formulaire d'envoi d'images.
 
-## 3.4 phpMyAdmin, sans l'exposer
+## 4.4 phpMyAdmin, sans l'exposer
 
 Installez le paquet `phpmyadmin` : choisissez `apache2` (barre d'espace), et acceptez la configuration de la base avec `dbconfig-common`.
 
@@ -352,12 +438,12 @@ Connectez-vous avec `wp_intranet`.
 :::
 
 ::: astuce
-**Pour aller plus loin** : installez **WP-CLI** et créez un article en ligne de commande. Protégez `wp-login.php` des attaques par force brute avec une prison fail2ban (vu dans Linux 1). Côté Ansible : les modules `community.mysql.mysql_db` et `community.mysql.mysql_user` créent base et compte.
+**Pour aller plus loin** : installez **WP-CLI** et créez un article en ligne de commande. Protégez `wp-login.php` des attaques par force brute avec une prison fail2ban. Côté Ansible : les modules `community.mysql.mysql_db` et `community.mysql.mysql_user` créent base et compte.
 :::
 
-# Phase 4 — Sauvegarder, restaurer, échanger [1h30]{.points}
+# Phase 5 — Sauvegarder, restaurer, échanger [1h30]{.points}
 
-## 4.1 Le script de sauvegarde
+## 5.1 Le script de sauvegarde
 
 L'intranet est fait de **deux** choses : la base de données, et les fichiers déposés (`wp-content/uploads/`) avec la configuration (`wp-config.php`). Écrivez `/usr/local/sbin/sauvegarde-intranet.sh`, qui sauvegarde les deux dans `/var/backups/intranet/` et ne garde que les 7 derniers jours.
 
@@ -386,7 +472,7 @@ echo "Sauvegarde ${HORODATAGE} terminée"
 
 Faites-le lancer chaque nuit à 2h par un **timer systemd** (`sauvegarde-intranet.service` de type `oneshot`, et `sauvegarde-intranet.timer`), qui rattrape une exécution manquée. Lancez une première sauvegarde à la main avec `systemctl start`.
 
-## 4.2 Prouver la restauration
+## 5.2 Prouver la restauration
 
 **Une sauvegarde qu'on n'a jamais restaurée n'est pas une sauvegarde.** Faites l'exercice :
 
@@ -402,11 +488,11 @@ Chronométrez l'étape 5, et notez dans votre journal la procédure exacte : c'e
 
 ❓ Vos sauvegardes sont sur le même disque que l'intranet. Citez deux incidents qui détruiraient à la fois l'intranet et ses sauvegardes. Que dit la règle du **3-2-1** ?
 
-## 4.3 Un dépôt SFTP pour Transalp
+## 5.3 Un dépôt SFTP pour Transalp
 
 Le transporteur Transalp dépose ses bons de livraison par **FTP**.
 
-❓ Rappelez-vous la capture de la phase 1 : qu'est-ce qu'un FTP classique laisse passer en clair ? Pourquoi est-il aussi pénible à faire traverser un pare-feu ?
+❓ Rappelez-vous la capture de la phase 2 : qu'est-ce qu'un FTP classique laisse passer en clair ? Pourquoi est-il aussi pénible à faire traverser un pare-feu ?
 
 Remplacez-le par un **SFTP** (le transfert de fichiers de SSH) avec ces contraintes :
 
@@ -436,38 +522,49 @@ ssh  -i ~/.ssh/transalp transalp@192.168.56.50     # doit être refusé
 :::
 
 ::: astuce
-**Pour aller plus loin** : envoyez chaque sauvegarde **hors du serveur** (vers `proxy` au TP2, avec `rsync` ou `restic`), chiffrée. Faites lire les dépôts de Transalp au groupe `admins` sans donner de droit d'écriture au partenaire sur leurs fichiers (bit `setgid`, ACL). Côté Ansible : créez les comptes SFTP des partenaires à partir d'une liste (boucle `loop`).
+**Pour aller plus loin** : envoyez chaque sauvegarde **hors du serveur** (vers `proxy` au TP2, avec `rsync` ou `restic`), chiffrée. Faites lire les dépôts de Transalp à un groupe `logistique` (le service qui les traite) sans donner de droit d'écriture au partenaire sur leurs fichiers (bit `setgid`, ACL). Côté Ansible : créez les comptes SFTP des partenaires à partir d'une liste (boucle `loop`).
 :::
 
 # Annexe — Indices {.saut-page}
 
 N'ouvrez un indice qu'après 10 minutes de recherche, et toujours dans l'ordre. Notez dans votre journal ceux que vous avez utilisés.
 
-## 1.5 · Un site par défaut qui refuse
+## 1.3 · netplan
+
+1. `ls /etc/netplan/` : l'installateur y a écrit un fichier qui active DHCP sur chaque carte. En YAML, l'indentation compte, et les tabulations sont interdites.
+2. Pour `enp0s8` : `dhcp4: false` et une liste `addresses:`. Pas de `routes` ni de passerelle sur cette carte : la sortie vers Internet passe par la carte NAT.
+3. ```yaml
+       enp0s8:
+         dhcp4: false
+         addresses: [192.168.56.50/24]
+   ```
+   Si `netplan try` se plaint des droits du fichier : `sudo chmod 600 /etc/netplan/*.yaml`.
+
+## 2.4 · Un site par défaut qui refuse
 
 1. Apache sert les requêtes dont le nom ne correspond à aucun `ServerName` avec le **premier** virtual host chargé, par ordre alphabétique.
 2. D'où le nom `000-default.conf`. Gardez ce fichier, mais changez sa racine et son contrôle d'accès.
 3. `DocumentRoot /var/www/vide` et un bloc `<Directory /var/www/vide> Require all denied </Directory>`.
 
-## 2.2 · Le certificat du serveur
+## 3.2 · Le certificat du serveur
 
 1. Trois étapes : `openssl genpkey` (la clé), `openssl req -new` (la demande), `openssl x509 -req` (la signature par la CA).
 2. `openssl req` accepte `-addext "subjectAltName=DNS:…,DNS:…"`. À la signature, `openssl x509` **ne recopie pas** les extensions de la demande, sauf avec une option : cherchez dans `man openssl-x509` le mot `copy_extensions`.
 3. `openssl x509 -req -in app.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 397 -sha256 -copy_extensions copy -out app.crt`
 
-## 3.3 · Les droits de WordPress
+## 4.3 · Les droits de WordPress
 
 1. Commencez par tout donner à root, puis ouvrez seulement ce qui est nécessaire.
 2. `chown -R root:root`, puis `chown -R www-data` sur `uploads/` seulement (créez-le s'il n'existe pas). Pour `wp-config.php` : `chown root:www-data` et `chmod 640`.
 3. Si l'installation dans le navigateur dit qu'elle ne peut pas écrire `wp-config.php` : c'est normal, et c'est pour cela qu'on l'a créé à la main. Pour `uploads/` : un bloc `<Directory …/wp-content/uploads>` contenant `<FilesMatch "\.php$">` et `Require all denied`.
 
-## 3.4 · Un virtual host sur 127.0.0.1
+## 4.4 · Un virtual host sur 127.0.0.1
 
 1. Un virtual host n'écoute que sur les ports déclarés par une directive `Listen`.
 2. `Listen 127.0.0.1:8081` peut se placer en tête du fichier du site, puis `<VirtualHost 127.0.0.1:8081>`.
 3. Dans ce virtual host : `Include /etc/phpmyadmin/apache.conf`. Et `sudo a2disconf phpmyadmin`.
 
-## 4.3 · Le chroot SFTP
+## 5.3 · Le chroot SFTP
 
 1. `/srv/sftp/transalp` : `root:root`, droits `755`. `depot/` : propriétaire `transalp`.
 2. `internal-sftp` accepte l'option `-d` pour choisir le dossier de départ, relatif au chroot.

@@ -79,6 +79,7 @@ Classes de diapo (`<!-- _class: … -->`) :
 Conventions :
 - Titre de diapo en `##`, rédigé comme une **commande shell** (`## less Unix`, `## man vim`) : le thème ajoute l'invite `$`. Les commandes doivent rester syntaxiquement justes (`find . -name usages`, pas `find --name`). Cette convention vaut pour les modules Linux ; un module sans rapport avec le shell (ex. `asm_x86`) garde des titres classiques et remplace l'invite par un `<style>` en tête du deck (`h2::before { content: "; "; }`, le commentaire de l'assembleur).
 - Diapo réservée au formateur (présentation perso, solution…) : y mettre `<!-- formateur -->` ; `--etudiant` produit `<deck>.etudiant.pdf` sans ces diapos.
+- Correction d'un TP à projeter : deck séparé `slides/tp-NN-sujet.solution.md` (même nom que le sujet). Le suffixe `.solution` l'exclut de l'archive étudiant ; `archive.py --formateur` l'ajoute dans `tp/corriges/` (PDF et HTML).
 - Blocs du thème : `<div class="topo">` (schéma de zones : `z internet|lan|fw|dmz|admin`), `<div class="cartes">` (4 cartes), `<div class="punch">` (message fort, avec `_class: sombre`).
 - HTML autorisé : `<div class="colonnes">` (ou `colonnes d-1-2`), `<div class="pile">` (couches empilées avec flèches), `<div class="attention|astuce|encadre">`. Laisser une ligne vide entre les balises et le Markdown qu'elles contiennent.
 - Une idée par diapo, peu de texte : le détail va dans le support écrit. Code ≈ 15 lignes max.
@@ -133,6 +134,10 @@ sous-titre: "Travaux pratiques"     # badge : Travaux pratiques / Support de cou
 - ```` ```{.console} ```` : sortie de commande sur fond sombre ; ```` ```bash ```` etc. pour le code coloré.
 - `# Titre {.saut-page}` : la section commence sur une nouvelle page (annexe d'indices…).
 - `colonnes`, `bloc` (insécable), `chiffres`, `photos deux|trois`, `a-completer` ; images `{.capture}` `{.droite}` `{.gauche}` `{.etroite}` ; `<kbd>Ctrl</kbd>` ; listes de tâches `- [ ]`.
+
+**Droits d'auteur** : `module.yaml` (ou l'en-tête d'un document de `commun/`) définit `droits-titulaire`, `droits-court` et `droits-mention`. `build.py` place la mention complète sous le bandeau et `© <droits-court>` dans le pied de page ; `slides.py` ajoute `©` au pied des diapos et une dernière diapo « Avez-vous des questions ? » (classe `fin`), avec la mention de droits en petit en bas. Après une modification de ces champs, régénérer avec `archive.py --reconstruire` (les PDF ne sont pas vus comme périmés).
+
+**Version Word à remplir** (`--docx`, ou `docx: true` dans l'en-tête pour l'obtenir à chaque rendu) : pour les TP que les étudiants complètent à l'écran et rendent. `docx.lua` traduit les blocs en styles du modèle `reference.docx` : `{.reponse lignes=N}` devient un cadre où taper, les encadrés gardent fond et filet, tous les tableaux sont bordés ; une ligne « Nom et prénom » est ajoutée en tête des TP, TD et évaluations (`docx-nom: false` pour l'éviter). `build.py` pose le logo en en-tête et le pied de page (python-docx requis). Le modèle est **généré** par `python scripts/_build/reference-docx.py` : modifier ce script, pas le `.docx`. Polices Calibri et Consolas, et non celles de la charte : le fichier est ouvert sur le poste de l'étudiant. `archive.py` joint le `.docx` au PDF des sujets qui portent `docx: true`. Le Markdown reste la seule source : ne jamais éditer un `.docx` généré.
 
 **Charte** (`style.css`) : bleu nuit `#0c3542`, ambre `#f2a93b`, blanc cassé `#f3f5f2` (couleurs du logo) ; Jost (titres), Inter (texte), JetBrains Mono (code). Logos de rendu détourés dans `scripts/_build/eliden-*.png`, générés depuis `logo/` (ne pas retoucher les originaux).
 

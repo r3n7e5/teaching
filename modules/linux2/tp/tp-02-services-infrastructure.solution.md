@@ -1,5 +1,5 @@
 ---
-title: "TP 2 — Publier et nommer · Corrigé"
+title: "TP 2 — Services d'infrastructure · Corrigé"
 sous-titre: "Corrigé formateur"
 numerotation: false
 ---
@@ -10,36 +10,44 @@ Document formateur : ne pas distribuer. Les **kits de rattrapage** se donnent au
 
 # Préparation
 
-**`proxy`** : même image que `app` (voir le corrigé du TP1), adresse `192.168.56.40`, et **Mailpit** préinstallé :
+Aucune VM à préparer : `proxy` est un clone de l'instantané `installation-propre` de `app` (TP1, phase 1), et les étudiants installent Mailpit eux-mêmes (phase 3).
+
+**Fichier fourni** : `assets/tp-02/mail-suspect.eml`, distribué avec le sujet (`archive.py` l'embarque dans `tp/fichiers/tp-02/`). Tous les noms et adresses sont réservés à la documentation (`.example`, RFC 2606 ; `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`, RFC 5737).
+
+**Réseau de la salle** : `dig +trace` (2.1) et les requêtes vers des domaines réels (3.5) passent par le DNS de la carte NAT (`10.0.2.3`), qui relaie celui du poste : elles fonctionnent même si la salle bloque le port 53 vers l'extérieur, **sauf** `dig +trace`, qui interroge directement les serveurs racine. S'il échoue, le montrer au vidéoprojecteur.
+
+# Phase 1 — Le frontal
+
+## Corrigé du clonage (1.1)
+
+VirtualBox : vue *Instantanés* de `app`, sélectionner `installation-propre`, *Cloner* ; nom `proxy`, politique d'adresses MAC *Générer de nouvelles adresses MAC pour toutes les cartes*, clone intégral. `app` éteinte pendant la personnalisation.
 
 ```bash
-# binaire officiel (github.com/axllent/mailpit, releases) dans /usr/local/bin/mailpit
-sudo useradd --system --home-dir /var/lib/mailpit --create-home --shell /usr/sbin/nologin mailpit
+# console de proxy
+sudo hostnamectl set-hostname proxy
+sudo sed -i 's/^127\.0\.1\.1.*/127.0.1.1 proxy/' /etc/hosts
+sudo sed -i 's#192.168.56.50/24#192.168.56.40/24#' /etc/netplan/*.yaml && sudo netplan try
+cat /etc/machine-id                                   # identique à celui d'app
+sudo rm /etc/machine-id && sudo systemd-machine-id-setup
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub      # empreinte avant
+sudo rm /etc/ssh/ssh_host_* && sudo ssh-keygen -A
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub      # empreinte après : différente
+sudo reboot
 ```
 
-```ini
-# /etc/systemd/system/mailpit.service
-[Unit]
-Description=Mailpit - messagerie simulée de Valtorine
-After=network-online.target
+À VÉRIFIER sur l'image 26.04 : `/var/lib/dbus/machine-id` est un lien vers `/etc/machine-id` (sinon le supprimer aussi) ; `ssh-keygen -A` recrée les clés manquantes, puis `systemctl restart ssh`.
 
-[Service]
-User=mailpit
-ExecStart=/usr/local/bin/mailpit --smtp 0.0.0.0:1025 --listen 127.0.0.1:8025 \
-          --database /var/lib/mailpit/mailpit.db --smtp-auth-accept-any --smtp-auth-allow-insecure
-Restart=on-failure
+## Réponses attendues (clonage)
 
-[Install]
-WantedBy=multi-user.target
-```
+- **Clé déjà acceptée** : l'instantané a été pris après la phase 1 du TP1 : `authorized_keys` d'`alice` et `10-durcissement.conf` font partie de l'image. C'est tout l'intérêt d'une image de base : chaque nouveau serveur naît déjà durci.
+- **Clés d'hôte en double** : la clé d'hôte prouve au client qu'il parle au bon serveur. Avec la même clé partout, la voler sur un serveur permet d'**usurper tous les autres** (homme du milieu) sans le moindre avertissement de SSH. Le client ne peut plus distinguer les machines.
+- **`machine-id` en double** : systemd-networkd en dérive l'identifiant client DHCP (DUID) : deux VM sur le même réseau peuvent recevoir **la même adresse**. Les journaux (`journalctl`) et les outils de supervision les confondent. Les images cloud règlent tout cela au premier démarrage (`cloud-init`, `systemd-firstboot`) ; à la main, on suit une liste de personnalisation, que le TP3 confiera à Ansible.
 
-À VÉRIFIER : options de la version de Mailpit retenue (`mailpit --help`) ; ce montage est à intégrer au script de préparation de `proxy`.
+## Pièges fréquents (clonage)
 
-**Fichier fourni** : `modules/linux2/assets/mail-suspect.eml`, à distribuer avec le sujet. Tous les noms et adresses sont réservés à la documentation (`.example`, RFC 2606 ; `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`, RFC 5737).
-
-**Réseau de la salle** : `dig +trace` (2.1) et les requêtes vers des domaines réels (3.4) passent par le DNS de la carte NAT (`10.0.2.3`), qui relaie celui du poste : elles fonctionnent même si la salle bloque le port 53 vers l'extérieur, **sauf** `dig +trace`, qui interroge directement les serveurs racine. S'il échoue, le montrer au vidéoprojecteur.
-
-# Phase 1 — Le reverse proxy
+- `app` allumée pendant la personnalisation : deux machines en `192.168.56.50`, connexions SSH aléatoires.
+- Clone sans nouvelles adresses MAC : conflit sur le réseau host-only.
+- Sur le poste, `ssh app` alerte ensuite « REMOTE HOST IDENTIFICATION HAS CHANGED » si l'étudiant s'est connecté au clone sous l'adresse `.50` : `ssh-keygen -R 192.168.56.50`, puis vérifier l'empreinte d'`app`.
 
 ## Corrigé
 
@@ -273,6 +281,20 @@ sudo rndc reload
 Les quatre fichiers bind et l'extrait netplan ci-dessus (sans les lignes MX, SPF, DMARC, `mail`, ajoutées en phase 3).
 
 # Phase 3 — Le mail
+
+## Corrigé de l'installation de Mailpit (3.1)
+
+Commandes et unité du sujet, puis :
+
+```bash
+sudo systemctl daemon-reload && sudo systemctl enable --now mailpit
+sudo ss -tlnp | grep mailpit        # 0.0.0.0:1025 (SMTP) et 127.0.0.1:8025 (web)
+```
+
+À VÉRIFIER : options de la version de Mailpit au moment du TP (`mailpit --help`), et nom de l'archive `arm64`.
+
+- **`curl … | sudo bash`** : on exécute en root un script téléchargé **sans l'avoir lu**, et dont le contenu peut changer à chaque téléchargement (dépôt compromis, interception). On télécharge, on lit, puis on exécute ; ou on installe le binaire soi-même, comme ici.
+- **Ports** : SMTP (1025) ouvert au réseau, puisque `app` doit y envoyer ses mails ; l'interface web (8025) sur la boucle locale seulement, car elle montre tous les mails sans authentification. On y accède par tunnel, comme phpMyAdmin.
 
 ## Corrigé
 

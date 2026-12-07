@@ -42,7 +42,7 @@ network:
         - to: default
           via: 10.42.10.1
       nameservers:
-        addresses: [9.9.9.9]
+        addresses: [8.8.8.8]
 ```
 
 ```bash
@@ -88,7 +88,7 @@ Fichier distribué : `modules/linux1/assets/tp-02/nftables-prestataire.conf` (da
 | 2 | `input` sans `ct state established,related accept` | les **réponses** aux connexions de `gw` lui-même sont jetées : `apt update`, résolution DNS de `gw` échouent. SSH entrant marche quand même, car chaque paquet vise le port 22 | `sudo apt update` sur `gw` : bloqué | `ct state established,related accept` en tête de `input` (et de `forward`) |
 | 3 | `iifname $LAN accept` en tête de `input` | tout le LAN atteint **tous les services** de `gw` ; la règle masque toutes celles du dessous pour le LAN | `nc -vz 10.42.10.1 22` depuis `client` : accepté | supprimer : le LAN n'a rien à demander à `gw` (sauf, au choix, le ping) |
 | 4 | `tcp dport 22 accept` sans interface | SSH ouvert depuis **toutes** les cartes : LAN, et WAN dès qu'une redirection de port existe | même test que 3 ; lecture de la règle | `iifname $ADMIN tcp dport 22 accept` |
-| 5 | `forward` en `policy accept` | **tout le transit passe**, dans tous les sens et sur tous les ports ; les deux règles d'acceptation sont décoratives | `nc -vz -w 3 9.9.9.9 22` depuis `client` : accepté ; `ping 192.168.56.1` : le LAN atteint le réseau d'administration | `policy drop`, `established,related` en tête, puis les seuls flux de la politique |
+| 5 | `forward` en `policy accept` | **tout le transit passe**, dans tous les sens et sur tous les ports ; les deux règles d'acceptation sont décoratives | `nc -vz -w 3 8.8.8.8 22` depuis `client` : accepté ; `ping 192.168.56.1` : le LAN atteint le réseau d'administration | `policy drop`, `established,related` en tête, puis les seuls flux de la politique |
 | 6 | aucune règle `log` | les refus de `input` sont **silencieux** : impossible de diagnostiquer ou de détecter une tentative | `journalctl -k` : rien | `log prefix "nft-…-refus: "` en fin de `input` et de `forward` |
 | 7 | `masquerade` sans `oifname $WAN` ni `ip saddr` | **tout** ce qui sort, par n'importe quelle carte, est traduit, y compris vers le réseau d'administration : les journaux ne voient plus l'adresse réelle des postes | `tcpdump -ni enp0s8 icmp` sur `gw` pendant le ping vers `192.168.56.1` : source `192.168.56.10` au lieu de `10.42.10.30` | `oifname $WAN ip saddr $NET_LAN masquerade` |
 | 8 | pas de `flush ruleset` en tête | recharger le fichier **ajoute** les règles une seconde fois au lieu de les remplacer : doublons, et des corrections qui ne prennent pas effet | `nft -f` deux fois, puis `nft list ruleset` : chaque règle apparaît **deux fois** (le test de 2.4 compte `2` règles SSH) | `flush ruleset` en première ligne |
@@ -146,9 +146,7 @@ table ip nat {
 Avec une table `inet` et `input` en `drop`, **tout IPv6 est refusé**, découverte des voisins comprise : c'est conforme à la politique (IPv6 n'est pas utilisé dans le labo). Ouvrir IPv6 proprement (ICMPv6 nécessaire, mêmes flux) est une piste « pour aller plus loin ».
 
 ```bash
-sudo systemd-run --on-active=3min /usr/sbin/nft flush ruleset
 sudo nft -c -f /etc/nftables.conf && sudo nft -f /etc/nftables.conf
-sudo systemctl stop run-<…>.timer             # une fois la session vérifiée
 sudo systemctl enable --now nftables
 sudo journalctl -k -g nft-forward-refus
 ```
@@ -167,7 +165,7 @@ Résultats attendus des tests de 2.4 après correction : SSH vers Internet refus
 
 ## Pièges fréquents
 
-- Appliquer le fichier corrigé sans la règle SSH d'administration : session coupée. D'où le filet `systemd-run` et la console.
+- Appliquer le fichier corrigé sans la règle SSH d'administration : session coupée. Réparer par la console VirtualBox (en production, sans console : le filet `systemd-run` présenté dans l'encadré de 2.2).
 - Corriger `input` et oublier `forward` (défaut 5), ou l'inverse pour `established,related`.
 - Garder `table ip` en « corrigeant » le reste : IPv6 toujours ouvert.
 - Oublier `flush ruleset` : les corrections s'empilent sur l'ancien jeu de règles chargé, et les tests donnent des résultats incohérents. `sudo nft list ruleset` montre ce qui est **réellement** chargé.
@@ -230,7 +228,7 @@ Alias : `PORTS_WEB` = 80, 443.
 
 `client` : `nameservers: addresses: [10.42.10.1]` dans son netplan.
 
-Résultats attendus de 4.3 : web, ping et DNS par pfSense autorisés ; DNS direct vers `9.9.9.9` et SSH vers Internet refusés (délai dépassé) ; l'interface web répond toujours depuis le poste (anti-lockout).
+Résultats attendus de 4.3 : web, ping et DNS par pfSense autorisés ; DNS direct vers `8.8.8.8` et SSH vers Internet refusés (délai dépassé) ; l'interface web répond toujours depuis le poste (anti-lockout).
 
 ## Réponses attendues
 
@@ -256,7 +254,7 @@ Résultats attendus de 4.3 : web, ping et DNS par pfSense autorisés ; DNS direc
 - **Règles par défaut d'ADMIN désactivées avant d'avoir vérifié l'anti-lockout** : normalement sans risque (l'anti-lockout passe avant), mais si l'anti-lockout a été désactivée, plus d'accès à l'interface web. Réparation : console pfSense, option 8, `pfctl -d` le temps de corriger, puis `pfctl -e`.
 - Règle IPv6 « Default allow LAN to any » oubliée : ADMIN reste ouvert en IPv6.
 - Tests faussés par les **états existants** : réinitialiser les états après chaque changement.
-- DNS de `client` resté sur `9.9.9.9` : refusé par la nouvelle politique, plus aucune résolution.
+- DNS de `client` resté sur `8.8.8.8` : refusé par la nouvelle politique, plus aucune résolution.
 - Règle créée sur la mauvaise interface : la règle doit être sur l'interface **par laquelle le trafic entre** (POSTES pour ce qui vient de `client`).
 
 ## Kit de rattrapage

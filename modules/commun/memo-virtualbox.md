@@ -7,6 +7,9 @@ client-logo: "logo/Logo_ESIEA_2020.png"
 client-logo-sans-cadre: true
 annee: "2026-2027"
 numerotation: false
+droits-titulaire: "ELIDEN — Renan DARCEL"
+droits-court: "ELIDEN"
+droits-mention: "Document remis aux étudiants de l'ESIEA pour leur usage personnel dans le cadre des modules Linux 1 et Linux 2. Toute reproduction, diffusion ou mise en ligne, même partielle, sans autorisation écrite est interdite (art. L.122-4 du Code de la propriété intellectuelle)."
 ---
 
 ::: attention

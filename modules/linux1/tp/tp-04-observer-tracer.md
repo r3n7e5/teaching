@@ -59,7 +59,7 @@ Testez depuis chaque machine Linux, puis provoquez un refus du pare-feu depuis `
 
 ```bash
 logger -t test-central "bonjour depuis $(hostname)"
-nc -vz -w 3 9.9.9.9 22          # sur client : refusé par pfSense
+nc -vz -w 3 8.8.8.8 22          # sur client : refusé par pfSense
 ```
 
 Sur `srv`, retrouvez chaque message et le refus de pfSense dans `/var/log/central/`.

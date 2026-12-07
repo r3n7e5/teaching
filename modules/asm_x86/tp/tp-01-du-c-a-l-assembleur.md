@@ -3,6 +3,7 @@ title: "TP 1 — Du C à l'assembleur"
 sous-titre: "Travaux pratiques"
 version: "2.0"
 numerotation: false
+docx: true          # version Word à remplir et à rendre, en plus du PDF
 ---
 
 ::: objectifs
@@ -12,7 +13,7 @@ numerotation: false
 :::
 
 ::: prerequis
-Les bases du langage C (variables, `if`, boucles, fonctions, pointeurs) et les diapos du cours. Un stylo : ce TP se fait **sur papier**. Un compilateur n'est utile que pour vérifier (voir « Pour aller plus loin »).
+Les bases du langage C (variables, `if`, boucles, fonctions, pointeurs) et les diapos du cours. Ce TP se fait **sans compilateur** : on répond dans les cadres de la version Word, ou au stylo sur la version imprimée. Un compilateur n'est utile que pour vérifier (voir « Pour aller plus loin »).
 :::
 
 # Comment lire ce TP

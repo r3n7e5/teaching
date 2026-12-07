@@ -81,7 +81,7 @@ Choix retenu pour l'instant : **CTFd**.
 | 12 | 3.4 | Pourquoi `client` ne sort plus, sans aucune règle écrite ? | lettre | QCM | 75 |
 | 13 | 3.4 | Ports ouverts par la règle « anti-lockout » de l'interface ADMIN | `80,443` (variantes) | valeur observée | 75 |
 | 14 | 3.4 | Adresse vers laquelle le NAT sortant traduit le LAN | adresse WAN de pfSense (`10.0.2.x`, Réseau NAT) : drapeau par expression régulière | valeur observée | 75 |
-| 15 | 4.3 | Résultat de `dig +short www.debian.org @9.9.9.9` depuis `client`, politique appliquée | `timed out` (variantes : délai dépassé) | valeur observée | 100 |
+| 15 | 4.3 | Résultat de `dig +short www.debian.org @8.8.8.8` depuis `client`, politique appliquée | `timed out` (variantes : délai dépassé) | valeur observée | 100 |
 | 16 | 4.3 | Deux postes du LAN se parlent-ils à travers pfSense ? | `non` | réponse courte | 75 |
 | 17 | 4.4 | Ordre d'évaluation des règles d'une interface pfSense | lettre | QCM | 50 |
 | 18 | 4.5 | Ce que `config.xml` contient de sensible (plusieurs réponses) | lettres | QCM | 75 |
@@ -109,3 +109,7 @@ Le format s'y prête encore mieux : en rétro-ingénierie, beaucoup de réponses
 1. Installer CTFd (Docker) et tester l'import d'un défi.
 2. Écrire les fichiers d'import du TP1 et du TP2 : énoncés complets, variantes acceptées, indices payants.
 3. Essayer en séance sur une phase, puis étendre aux TP3 et TP4 si l'effet sur la participation est visible.
+
+# Reverse
+
+Le module `reverse1` est construit comme un mini CTF : les épreuves, leurs réponses et leurs indices payants sont **générés** chaque année. Voir [`modules/reverse1/ctf/README.md`](../../reverse1/ctf/README.md) ; le fichier à importer est `dist/modules/reverse1/ctf/<année>/formateur/ctfd.csv` (colonnes à vérifier sur la version de CTFd installée).

@@ -1,10 +1,11 @@
 ---
-title: "TP 2 — Publier et nommer"
+title: "TP 2 — Services d'infrastructure"
 sous-titre: "Travaux pratiques"
 numerotation: false
 ---
 
 ::: objectifs
+- Déployer un second serveur à partir d'une image de base, et le rendre unique.
 - Publier des applications derrière un reverse proxy nginx, et fermer l'accès direct au serveur d'application.
 - Tenir la zone DNS interne de l'entreprise, sans en faire un résolveur ouvert.
 - Faire envoyer les alertes des serveurs par mail.
@@ -13,7 +14,7 @@ numerotation: false
 :::
 
 ::: prerequis
-TP1 terminé (jalons J1 à J3) : `app` sert `www` et `intranet` en HTTPS. Linux 1 : filtrage nftables. La VM `proxy` importée dans VirtualBox.
+TP1 terminé (jalons J1 à J3) : `app` sert `www` et `intranet` en HTTPS. Notions de filtrage avec nftables (rappelées en 1.6). L'instantané `installation-propre` de `app` (TP1, phase 1).
 :::
 
 # Contexte
@@ -28,7 +29,7 @@ Votre mission dans ce TP : **mettre un frontal devant `app`, donner des noms aux
 | `proxy` | frontal : reverse proxy nginx ; messagerie simulée | `192.168.56.40` |
 | `app` | serveur d'application : web, base, SFTP, DNS, conteneurs | `192.168.56.50` |
 
-`proxy` est livrée comme `app` au TP1 : votre compte `alice`, membre de `admins`, mot de passe donné en séance.
+`proxy` n'existe pas encore : vous allez la créer en clonant l'installation de `app`.
 
 ::: attention
 Vous allez filtrer `app` avec nftables : **gardez une session SSH ouverte**, et la console VirtualBox à portée de main.
@@ -38,11 +39,41 @@ Vous allez filtrer `app` avec nftables : **gardez une session SSH ouverte**, et 
 **IA** : mêmes règles qu'au TP1. Les configurations nginx, bind9 et Postfix produites par une IA sont souvent fausses de façon subtile (directives obsolètes, options inventées) : **testez toujours** (`nginx -t`, `named-checkconf`, `postfix check`).
 :::
 
-# Phase 1 — Le reverse proxy [1h30]{.points}
+# Phase 1 — Le frontal [1h30]{.points}
 
-## 1.1 Remise en route
+## 1.1 Le second serveur, par clonage
 
-Sur `proxy`, comme pour `app` au TP1 : votre clé, une entrée `Host proxy` dans `~/.ssh/config`, `10-durcissement.conf`, preuve que le mot de passe est refusé.
+Réinstaller Ubuntu pour chaque serveur prendrait une heure à chaque fois. En entreprise, on part d'une **image de base** (*golden image*), qu'on duplique. Votre instantané `installation-propre` en est une : Ubuntu installé, adresse fixe, accès SSH par clé et durci.
+
+Dans VirtualBox, **clonez `app` à partir de l'instantané `installation-propre`** : nom `proxy`, clone **intégral**, et **nouvelles adresses MAC** pour toutes les cartes.
+
+::: attention
+Le clone a la même adresse que `app` (`192.168.56.50`) : **éteignez `app`** tant que `proxy` n'a pas sa propre adresse, et travaillez dans la console de VirtualBox.
+:::
+
+Le clone est une copie exacte : il faut le rendre **unique**. Sur `proxy` :
+
+- son **nom** : `proxy` (`hostnamectl`, et la ligne `127.0.1.1` de `/etc/hosts`) ;
+- son **adresse** : `192.168.56.40/24` (netplan, comme en 1.3 du TP1) ;
+- son **identifiant de machine**, avant et après :
+
+```bash
+cat /etc/machine-id
+sudo rm /etc/machine-id && sudo systemd-machine-id-setup
+```
+
+- ses **clés d'hôte SSH** : notez leur empreinte (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`), régénérez-les, vérifiez que l'empreinte a changé :
+
+```bash
+sudo rm /etc/ssh/ssh_host_*
+sudo ssh-keygen -A
+```
+
+Redémarrez `proxy`, rallumez `app`, ajoutez une entrée `Host proxy` à votre `~/.ssh/config`, et connectez-vous.
+
+❓ Votre clé est déjà acceptée par `proxy`, et le mot de passe déjà refusé. Pourquoi ?
+
+❓ Si deux serveurs gardaient les mêmes clés d'hôte SSH, qu'est-ce qu'un attaquant qui vole celles de l'un pourrait faire contre l'autre ? Et que perturbe un `machine-id` en double (pensez au DHCP et aux journaux) ?
 
 ## 1.2 Le schéma cible
 
@@ -101,7 +132,26 @@ Activez le module Apache `remoteip` pour qu'Apache prenne l'adresse du client da
 
 ## 1.6 Fermer l'accès direct
 
-Sur `app`, écrivez un jeu de règles **nftables** (`/etc/nftables.conf`, comme dans Linux 1) :
+nftables est le pare-feu du noyau Linux. Ses règles sont rangées dans des **tables**, qui contiennent des **chaînes** accrochées à un point de passage des paquets (`input` : paquets destinés à la machine). Chaque chaîne a une **politique par défaut**, appliquée quand aucune règle ne correspond. Point de départ :
+
+```bash
+#!/usr/sbin/nft -f
+# /etc/nftables.conf — filtrage d'app
+table inet filtre
+delete table inet filtre          # on ne vide que notre table, pas celles des autres (Docker…)
+
+table inet filtre {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iif lo accept
+        ct state established,related accept
+        # À compléter
+        log prefix "nft-refus: " limit rate 5/minute drop
+    }
+}
+```
+
+Sur `app`, complétez ce fichier `/etc/nftables.conf` :
 
 - politique par défaut : **tout refuser** en entrée, refus journalisés ;
 - autorisés : boucle locale, connexions établies, ICMP ;
@@ -208,13 +258,46 @@ Remplacez l'adresse IP d'`app` par son nom (`app.valtorine.internal`) dans la co
 
 # Phase 3 — Le mail [1h30]{.points}
 
-Comme la plupart des PME, Valtorine n'héberge pas ses boîtes aux lettres : elles sont chez un fournisseur. Ce fournisseur est simulé sur `proxy` par **Mailpit**, déjà installé : il accepte les mails en SMTP sur le port **1025** et les affiche dans une interface web sur `127.0.0.1:8025`.
+Comme la plupart des PME, Valtorine n'héberge pas ses boîtes aux lettres : elles sont chez un fournisseur. Dans ce TP, ce fournisseur est simulé sur `proxy` par **Mailpit**, un outil de test qui accepte tous les mails en SMTP et les affiche dans une interface web.
+
+## 3.1 La messagerie simulée
+
+Sur `proxy`, installez Mailpit depuis le dépôt officiel du projet (`github.com/axllent/mailpit`), sous un compte de service :
+
+```bash
+cd /tmp
+curl -LO https://github.com/axllent/mailpit/releases/latest/download/mailpit-linux-amd64.tar.gz
+tar -xzf mailpit-linux-amd64.tar.gz mailpit           # arm64 sur Mac à puce Apple
+sudo install -m 755 mailpit /usr/local/bin/mailpit
+sudo useradd --system --home-dir /var/lib/mailpit --create-home --shell /usr/sbin/nologin mailpit
+```
+
+```ini
+# /etc/systemd/system/mailpit.service
+[Unit]
+Description=Mailpit - messagerie simulée de Valtorine
+After=network-online.target
+
+[Service]
+User=mailpit
+ExecStart=/usr/local/bin/mailpit --smtp 0.0.0.0:1025 --listen 127.0.0.1:8025 --database /var/lib/mailpit/mailpit.db
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Activez le service, vérifiez les ports en écoute (`ss -tlnp`), puis ouvrez l'interface par un tunnel :
 
 ```bash
 ssh -N -L 8025:127.0.0.1:8025 proxy     # puis http://localhost:8025 sur le poste
 ```
 
-## 3.1 Le domaine reçoit du mail
+❓ La documentation de Mailpit propose aussi une installation en une ligne, `curl … install.sh | sudo bash`. Pourquoi ne l'avons-nous pas utilisée ?
+
+❓ Quel port est ouvert au réseau, lequel ne l'est pas, et pourquoi ce choix ?
+
+## 3.2 Le domaine reçoit du mail
 
 Dans la zone `valtorine.internal`, ajoutez `mail` (vers `proxy`) et l'enregistrement **MX** du domaine.
 
@@ -222,7 +305,7 @@ Dans la zone `valtorine.internal`, ajoutez `mail` (vers `proxy`) et l'enregistre
 dig @192.168.56.50 MX valtorine.internal
 ```
 
-## 3.2 Les serveurs envoient leurs alertes
+## 3.3 Les serveurs envoient leurs alertes
 
 Sur `app`, installez **Postfix** en **satellite** : il n'accepte rien du réseau et relaie tout vers le serveur de mail de Valtorine.
 
@@ -241,7 +324,7 @@ sudo journalctl -u postfix@- -n 20       # le relais a-t-il accepté ?
 
 ❓ Pourquoi `inet_interfaces = loopback-only` ? Qu'est-ce qu'un **relais ouvert**, et qu'en font les spammeurs ?
 
-## 3.3 Une alerte quand la sauvegarde échoue
+## 3.4 Une alerte quand la sauvegarde échoue
 
 Écrivez une unité générique `alerte-mail@.service`, qui envoie par mail à `admins@valtorine.internal` l'état (`systemctl status --full`) de l'unité dont le nom lui est passé en paramètre (`%i`). Ajoutez dans `sauvegarde-intranet.service` du TP1 :
 
@@ -256,7 +339,7 @@ Faites aussi envoyer à `admins@valtorine.internal` les rapports des mises à jo
 
 ❓ Une alerte qui arrive chaque nuit pour rien finit par ne plus être lue. Que faut-il envoyer, et à qui ?
 
-## 3.4 Le mail sur Internet : qui a le droit d'envoyer ?
+## 3.5 Le mail sur Internet : qui a le droit d'envoyer ?
 
 SMTP ne vérifie pas l'expéditeur : n'importe quel serveur peut envoyer un mail « de » `impots.gouv.fr`. Trois mécanismes publiés **dans le DNS** permettent au destinataire de vérifier :
 
@@ -278,7 +361,7 @@ dig +short TXT _dmarc.impots.gouv.fr
 
 ❓ Pour DKIM, il faut connaître le **sélecteur**. Ouvrez la source d'un mail reçu dans votre propre messagerie, trouvez l'en-tête `DKIM-Signature`, et relevez le domaine (`d=`) et le sélecteur (`s=`). Interrogez ensuite la clé publique correspondante.
 
-## 3.5 Analyser un mail suspect
+## 3.6 Analyser un mail suspect
 
 Sur Internet, les adresses des salariés sont en `@valtorine.example`, le domaine public de Valtorine. L'un d'eux a reçu le mail fourni avec le TP (`mail-suspect.eml`). Ouvrez-le **dans un éditeur de texte**, pas dans un logiciel de messagerie.
 
@@ -292,7 +375,7 @@ Sur Internet, les adresses des salariés sont en `@valtorine.example`, le domain
 
 ❓ **M5** · La politique DMARC de `valtorine.example` est `p=none`. Qu'aurait changé `p=reject` pour ce mail ? Pourquoi une entreprise commence-t-elle quand même par `p=none` ?
 
-## 3.6 La politique mail de Valtorine
+## 3.7 La politique mail de Valtorine
 
 Dans votre zone `valtorine.internal`, publiez :
 
@@ -363,7 +446,7 @@ Depuis **votre poste**, ouvrez `http://192.168.56.50:8080`.
 Supprimez ce conteneur et relancez-le en ne publiant le port **que sur `127.0.0.1`**. Vérifiez depuis le poste que la page ne s'affiche plus, et depuis `app` qu'elle répond toujours.
 
 ::: attention
-Si votre `/etc/nftables.conf` commence par `flush ruleset`, **redémarrer nftables efface aussi les règles de Docker** : les conteneurs perdent le réseau. Redémarrez Docker après nftables (`sudo systemctl restart docker`), et cherchez comment ne vider que **votre** table.
+Beaucoup d'exemples de `nftables.conf` commencent par `flush ruleset`, qui vide **toutes** les tables, y compris celles de Docker : au redémarrage de nftables, les conteneurs perdent le réseau jusqu'à un `sudo systemctl restart docker`. C'est pourquoi le point de départ de la phase 1 ne supprime que **votre** table (`delete table inet filtre`).
 :::
 
 ## 4.4 Construire son image
@@ -423,8 +506,8 @@ N'ouvrez un indice qu'après 10 minutes de recherche, et toujours dans l'ordre.
 
 ## 1.6 · Le nftables d'app
 
-1. Reprenez la structure de Linux 1 : une table `inet`, une chaîne `input` avec `policy drop`.
-2. `ct state established,related accept`, `iif lo accept`, puis `ip saddr 192.168.56.0/24 tcp dport 22 accept` et `ip saddr 192.168.56.40 tcp dport { 80, 443 } accept`.
+1. Une règle = un critère (adresse source `ip saddr`, protocole et port `tcp dport`) suivi d'une décision (`accept`). Pour l'ICMP : `meta l4proto { icmp, ipv6-icmp } accept`.
+2. `ip saddr 192.168.56.0/24 tcp dport 22 accept` et `ip saddr 192.168.56.40 tcp dport { 80, 443 } accept`.
 3. `sudo nft -c -f /etc/nftables.conf` vérifie sans appliquer ; `sudo systemctl enable --now nftables`.
 
 ## 2.3 · Le fichier de zone
@@ -433,13 +516,13 @@ N'ouvrez un indice qu'après 10 minutes de recherche, et toujours dans l'ordre.
 2. Chaque nom sans point final est complété par l'origine de la zone ; avec un point final, il est complet. `ns.valtorine.internal.` (avec le point) et `ns` désignent le même nom.
 3. Série au format `AAAAMMJJNN` : `2026120801` pour la première version du 8 décembre 2026.
 
-## 3.2 · root vers admins
+## 3.3 · root vers admins
 
 1. En satellite, Postfix ne livre rien en local : `/etc/aliases` ne sert plus. Il faut réécrire l'adresse avant l'envoi.
 2. `virtual_alias_maps = hash:/etc/postfix/virtual` dans `main.cf`, et une ligne par adresse dans `/etc/postfix/virtual`.
 3. L'adresse à réécrire est complète : `root@` suivi du contenu de `/etc/mailname`. Après chaque modification : `sudo postmap /etc/postfix/virtual` et `sudo systemctl reload postfix`.
 
-## 3.5 · Lire les en-têtes
+## 3.6 · Lire les en-têtes
 
 1. Chaque serveur traversé **ajoute** un `Received` **en haut** : on lit du bas vers le haut.
 2. Le premier `Received` ajouté par un serveur de confiance (celui de Valtorine) est le seul fiable ; ceux du dessous peuvent être inventés.
@@ -449,4 +532,4 @@ N'ouvrez un indice qu'après 10 minutes de recherche, et toujours dans l'ordre.
 
 1. Un port publié par Docker est une **traduction d'adresse** (DNAT) faite avant le routage.
 2. Après la traduction, le paquet n'est plus destiné à l'hôte mais au conteneur : il passe par la chaîne `forward`, pas `input`.
-3. `-p 127.0.0.1:8080:80` ; pour ne vider que votre table : `table inet filtre` suivi de `delete table inet filtre` en tête du fichier, à la place de `flush ruleset`.
+3. `-p 127.0.0.1:8080:80`. Pour voir le chemin d'un paquet : `sudo nft list ruleset | less`, cherchez `DNAT` et la chaîne `DOCKER`.

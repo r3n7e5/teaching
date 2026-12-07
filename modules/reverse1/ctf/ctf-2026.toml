@@ -1,0 +1,189 @@
+# Mini CTF de rétro-ingénierie, édition 2026-2027.
+# DOCUMENT FORMATEUR : ce fichier contient les réponses. Ne pas distribuer.
+#
+# Pour une nouvelle année : copier ce fichier (ctf-2027.toml), changer le sel et les réponses, puis relancer
+#     python modules/reverse1/ctf/generer.py modules/reverse1/ctf/ctf-2027.toml
+# Le générateur recalcule toutes les constantes, compile, vérifie les binaires et écrit le corrigé de l'année.
+#
+# Scénario : l'étudiant prend le contrôle, à distance, du centre de sécurité d'un casino. Le programme est
+# le client de connexion : il ne raconte rien et n'explique rien, il se comporte comme le système qu'on
+# attaque. Pas de phrase d'ambiance ni de consigne, et RIEN qui annonce le nombre d'étapes : le découvrir
+# fait partie du défi.
+#
+# Univers ORIGINAL, dans le genre « film de casse » : ne reprendre aucun nom, personnage, lieu ou réplique
+# d'un film ou d'un jeu existant (droits d'auteur, marques). S'inspirer du genre, pas d'une œuvre.
+# Textes affichés par le programme en ASCII (pas d'accents) : la console Windows les afficherait mal.
+
+annee = "2026-2027"
+dossier = "2026"                      # sous-dossier de dist/modules/reverse1/ctf/
+programme = "meridian"                # LE nom de l'épreuve : binaires, catégorie CTFd, TP
+sel = "meridian-2026"                 # entre dans le calcul des drapeaux : le changer chaque année
+
+[univers]
+titre = "Meridian"
+introduction = [
+  "MERIDIAN CASINO & RESORT",
+  "Centre de securite - passerelle distante sgw-01",
+  "Liaison etablie. Acces reserve au personnel habilite.",
+  "Toute tentative est journalisee.",
+  "",
+]
+echec = "ACCES REFUSE. Session terminee, incident signale."
+victoire = "CONTROLE TOTAL. La securite du Meridian repond a vos ordres."
+etiquette_drapeau = "empreinte : "
+
+# ---- Les étapes ------------------------------------------------------------------------------------------
+# « nom » : titre de l'épreuve dans CTFd. « invite » / « succes » : ce qu'affiche le système attaqué.
+# « reponse » : ce que l'étudiant doit saisir. Les étapes 3 et 5 n'en ont pas : elle est calculée.
+# « indices » : du plus léger au plus explicite ; repris comme indices payants dans CTFd.
+
+[verrou0]            # une chaîne en clair
+nom = "L'opérateur"
+invite = "operateur : "
+succes = "Session ouverte. Poste : accueil."
+reponse = "PITBOSS"
+indices = [
+  "Les chaînes de caractères d'un programme restent lisibles : ouvrez la fenêtre Strings (Maj + F12).",
+  "Repérez un message affiché par le programme, puis demandez à IDA qui l'utilise (touche X).",
+  "La fonction compare votre saisie à une chaîne avec strncmp : laquelle ?",
+]
+
+[verrou1]            # un entier comparé après atoi
+nom = "Le code de service"
+invite = "code de service : "
+succes = "Videosurveillance : 214 cameras en ligne."
+reponse = 7315
+indices = [
+  "La saisie passe par atoi : le système attend un nombre.",
+  "Une constante est rangée dans une variable locale au début de la fonction.",
+  "IDA affiche les constantes en hexadécimal : la touche H les convertit en décimal.",
+]
+
+[verrou2]            # un xor à inverser ; saisie en hexadécimal
+nom = "Le jeton matériel"
+invite = "jeton materiel (hex) : "
+succes = "Controle d'acces : portes sous controle."
+reponse = "5EC0FFEE"                  # 8 chiffres hexadécimaux au plus
+cle = "BAADBAAD"                      # la constante du xor
+indices = [
+  "strtoul(…, 16) : la saisie est lue comme un nombre hexadécimal.",
+  "Votre valeur subit un xor avec une constante, puis elle est comparée à une autre constante.",
+  "Le xor est réversible : si a ^ k = b, alors a = b ^ k.",
+]
+
+[verrou3]            # srand / rand : la graine est la réponse de l'étape 2, la réponse est calculée
+nom = "Le code tournant"
+invite = "code tournant : "
+succes = "Salle des coffres : minuterie suspendue."
+indices = [
+  "Deux fonctions importées sont appelées juste avant la comparaison : lesquelles ?",
+  "Certaines valeurs ne se lisent pas dans le listing : elles s'observent à l'exécution.",
+  "Point d'arrêt juste après l'appel à rand : la valeur de retour est dans eax. Attention à la base d'affichage.",
+]
+
+[verrou4]            # une table de 256 octets permutée par la saisie
+nom = "La phrase maître"
+invite = "phrase maitre : "
+succes = "Alarmes : liaison avec la police coupee."
+reponse = "RienNeVaPlus!"             # de 10 à 28 caractères ASCII
+indices = [
+  "La fonction alloue 256 octets, les remplit de 0 à 255, puis les échange deux à deux selon votre saisie.",
+  "Le résultat est comparé à une table de 256 octets rangée dans le programme : affichez-la en hexadécimal.",
+  "À chaque tour, la case i reçoit le contenu de la case désignée par un caractère de la saisie. Que contiennent alors les premières cases ?",
+  "Les premiers octets de la table attendue se lisent presque comme du texte : c'est le début de la phrase. Vérifiez la suite au débogueur.",
+]
+
+[verrou5]            # une suite connue ; la réponse est calculée à partir du rang
+nom = "La séquence d'armement"
+invite = "sequence d'armement : "
+succes = "Coffres : deverrouilles."
+rang = 17                             # nombre de tours de boucle
+indices = [
+  "La boucle garde deux valeurs et, à chaque tour, les additionne.",
+  "0, 1, 1, 2, 3, 5, 8… cette suite porte un nom.",
+  "Calculez-la à la main, ou laissez le programme le faire : point d'arrêt après la boucle.",
+]
+
+# ==========================================================================================================
+# OSTERVAL (l'ancien KEYGENME) : l'outil de maintenance du fabricant des coffres du casino.
+# Usage : osterval.exe <technicien> <licence>. Le programme vérifie des contraintes l'une après l'autre ;
+# chacune affiche une empreinte quand elle est satisfaite. Il ne dit jamais laquelle a échoué, ni combien il
+# y en a. La contrainte centrale n'est écrite nulle part : le SHA-1 du compte doit commencer par la valeur
+# magique. Le générateur choisit cette valeur pour qu'UN SEUL compte convienne, et le vérifie.
+# Rien à saisir comme réponse : le compte et la licence de l'année sont calculés.
+# ==========================================================================================================
+
+[osterval]
+titre = "Osterval"
+programme = "osterval"                # LE nom de l'épreuve : binaires, catégorie CTFd, TP
+categorie = "Osterval"
+prefixe = "MT"                        # deux lettres majuscules : les comptes ont la forme MT-NNNNNN
+compte_depart = 481516                # le générateur retient le premier compte convenable à partir d'ici
+cles = [0x45, 0x37, 0x06, 0x13, 0x26] # les xor successifs appliqués à la licence (ils n'en font qu'un)
+decalage_somme = 0x5A                 # ajouté à la somme des caractères du compte (dernier octet de la licence)
+usage = [
+  "OSTERVAL VAULT SYSTEMS - outil de maintenance 4.2",
+  "usage : osterval <technicien> <licence>",
+]
+refus = "Licence refusee."
+valide = "MODE MAINTENANCE ACTIF. La chambre forte attend vos ordres."
+etiquette = "empreinte : "
+points = [50, 150, 300, 100]          # un par palier
+cout_indice = 10
+
+[[osterval.palier]]                   # la forme du compte et de la licence
+nom = "La demande"
+message = "Demande recue."
+indices = [
+  "Lancé sans argument, le programme dit ce qu'il attend. Les premiers tests de main portent sur la forme des deux arguments.",
+  "Une fonction teste le compte caractère par caractère, une autre teste la licence : relevez les longueurs et les caractères admis.",
+  "Le compte fait 9 caractères : deux lettres fixes, un tiret, six chiffres. La licence ne contient que des chiffres hexadécimaux.",
+]
+
+[[osterval.palier]]                   # décodage, xor successifs, valeur magique
+nom = "La signature"
+message = "Signature du fabricant reconnue."
+indices = [
+  "La licence est convertie d'hexadécimal en octets, puis une même fonction est appelée plusieurs fois dessus, avec une clé différente à chaque fois.",
+  "Plusieurs xor à la suite reviennent à un seul xor : par quelle valeur ?",
+  "Après ce traitement, les trois premiers octets sont comparés à une constante. Remontez de cette constante au début de la licence.",
+]
+
+[[osterval.palier]]                   # SHA-1 du compte, et la contrainte implicite
+nom = "Le technicien"
+message = "Technicien identifie."
+indices = [
+  "Une longue fonction transforme le compte en 20 octets. Ne la lisez pas : cherchez ses constantes (0x67452301…) sur Internet.",
+  "Ces 20 octets doivent être égaux aux 20 premiers octets de la licence traitée. Or vous savez déjà par quoi ils commencent.",
+  "Deux contraintes sur les mêmes octets en donnent une troisième, écrite nulle part : elle porte sur le compte lui-même.",
+  "Tous les comptes ne conviennent pas. Combien y en a-t-il de possibles ? Un programme peut les essayer tous.",
+]
+
+[[osterval.palier]]                   # somme de contrôle
+nom = "Le contrôle"
+message = "Controle d'integrite correct."
+indices = [
+  "Il reste un octet de la licence qui n'a servi à rien jusqu'ici.",
+  "Une petite fonction parcourt le compte et additionne : c'est une somme de contrôle, à laquelle on ajoute une constante.",
+]
+
+# ---- Les binaires à produire -----------------------------------------------------------------------------
+# Un même source, plusieurs compilations : l'étudiant retrouve la même logique sous des formes différentes.
+# Ajouter ici les variantes Visual Studio ou 64 bits quand le compilateur sera disponible.
+
+[[variante]]
+suffixe = ""
+description = "GCC (MinGW) 32 bits, sans optimisation : la version de référence."
+compilateur = "gcc"
+options = ["-m32", "-O0", "-s"]
+
+[[variante]]
+suffixe = "-O2"
+description = "Le même programme, compilé avec optimisation (-O2)."
+compilateur = "gcc"
+options = ["-m32", "-O2", "-s"]
+
+[ctfd]
+categorie = "Meridian"
+points = [50, 50, 100, 150, 300, 150]     # un par étape
+cout_indice = 10                          # points retirés par indice, multipliés par son rang

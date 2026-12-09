@@ -1,7 +1,7 @@
 ---
 title: "TP 1 — Du C à l'assembleur"
 sous-titre: "Corrigé"
-version: "2.0"
+version: "1.0"
 numerotation: false
 ---
 
@@ -13,16 +13,19 @@ Corrigé **formateur**. Les listings sont des sorties réelles de `gcc -m32 -O0 
 
 ## En C
 
-**Types de base.** `char` (caractère, en réalité un petit entier), `int` (entier), `float` et `double` (nombres à virgule flottante), plus `void`. Les modificateurs `short`, `long`, `signed` et `unsigned` en donnent les variantes.
+**Types de base et tailles en 32 bits.**
 
-**Tailles en 32 bits.**
+| Type C | Taille (octets) | Ce qu'on y range |
+|---|---|---|
+| `char` | 1 | un caractère, en réalité un petit entier |
+| `short` | 2 | un entier court |
+| `int` | 4 | un entier |
+| `long` | 4 | un entier (même taille qu'`int` en 32 bits) |
+| `long long` | 8 | un grand entier |
+| `float` | 4 | un nombre à virgule flottante |
+| `double` | 8 | un nombre à virgule flottante, plus précis |
 
-| Type C | Taille (octets) | | Type C | Taille (octets) |
-|---|---|---|---|---|
-| `char` | 1 | | `long long` | 8 |
-| `short` | 2 | | `float` | 4 |
-| `int` | 4 | | `double` | 8 |
-| `long` | 4 | | pointeur | 4 |
+`signed` et `unsigned` changent la lecture d'un entier, pas sa taille : c'est l'exercice 2. `void` n'a pas de valeur, donc pas de taille utile. La taille d'un pointeur est demandée à l'exercice 4.
 
 **Opérateur.** `sizeof` : `sizeof(int)`, `sizeof tab`.
 
@@ -365,5 +368,4 @@ int somme(int *tab, int n)
 
 | Version | Date | Modifications |
 |---|---|---|
-| 2.0 | Décembre 2026 | Refonte pour 2026-2027 : passage au format Markdown ; chaque exercice confronte le C et l'assembleur ; ajout des entiers signés, des pointeurs, des boucles et d'une synthèse (deux fonctions à retrouver) ; mémo en annexe ; erreurs du corrigé 2025 corrigées. |
-| 1.0 | 2025-2026 | Version d'origine (`_old/TP 1.docx`). |
+| 1.0 | Décembre 2026 | Première version sous cette forme, refonte du TP 2025-2026 (`_old/TP 1.docx`) : passage au format Markdown ; chaque exercice confronte le C et l'assembleur ; ajout des entiers signés, des pointeurs, des boucles et d'une synthèse (deux fonctions à retrouver) ; erreurs du corrigé 2025 corrigées. |

@@ -9,10 +9,11 @@ Usage (depuis n'importe où) :
 
 Contenu de l'archive étudiant :
     slides/NN-*.pdf         version étudiant des slides (diapos <!-- formateur --> retirées)
-    tp/tp-NN-*.pdf          sujets seuls, jamais les corrigés
+    tp/tp-NN-*.pdf          sujets seuls, jamais les corrigés ; en Word SEUL (.docx) si le sujet porte « docx: true »
+    tp/tp-NN-*.memo.pdf     fiche mémo remise avec ce TP (tp-NN-sujet.memo.md), s'il y en a une
     tp/fichiers/tp-NN/      fichiers fournis avec le TP (modules/<module>/assets/tp-NN/)
     cadre-pedagogique.pdf   si le module en a un
-    memo-virtualbox.pdf     et les autres documents de modules/commun/
+    memo-virtualbox.pdf     et les autres documents de modules/commun/, sauf « commun: false » dans module.yaml
 L'archive formateur ajoute : slides complètes (PDF + HTML avec notes), corrigés (*.solution.pdf)
 et slides de correction à projeter (slides/tp-NN-*.solution.md → tp/corriges/*.slides.pdf|html).
 
@@ -29,7 +30,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from build import A_COMPLETER, BUILD, DIST, REPO
+from build import A_COMPLETER, BUILD, DIST, REPO, read_metadata
 
 PY = sys.executable
 
@@ -55,14 +56,17 @@ def main() -> None:
     sujets = selection(sujets, [n.zfill(2) if n.isdigit() else n for n in args.tp] if args.tp else None,
                        r'^tp-(\d\d|bonus|noel)-', 'TP')
     documents = [p for p in [module / 'cadre-pedagogique.md'] if p.exists()]
-    if not args.sans_commun:
+    reglages = module / 'module.yaml'
+    meta = read_metadata(reglages.read_text(encoding='utf-8')) if reglages.exists() else {}
+    if not args.sans_commun and meta.get('commun', 'true').lower() != 'false':
         documents += sorted((REPO / 'modules' / 'commun').glob('*.md'))   # racine seulement : les sous-dossiers (ctfd/…) sont des notes formateur
 
     corriges = [c for s in sujets if (c := s.with_name(s.stem + '.solution.md')).exists()] if args.formateur else []
     if args.formateur:   # slides de correction à projeter (slides/tp-NN-*.solution.md)
         corriges += [c for s in sujets if (c := module / 'slides' / f'{s.stem}.solution.md').exists()]
     corrections = [c for s in sujets if (c := s.with_name(s.stem + '.correction.md')).exists()] if args.corrections else []
-    controle_a_completer(decks + sujets + corriges + corrections + documents)   # avant tout rendu : on échoue vite
+    memos = {s: m for s in sujets if (m := s.with_name(s.stem + '.memo.md')).exists()}
+    controle_a_completer(decks + sujets + list(memos.values()) + corriges + corrections + documents)   # avant tout rendu : on échoue vite
 
     contenu: list[tuple[Path, str]] = []   # (PDF généré, chemin dans l'archive)
     for deck in decks:
@@ -72,9 +76,13 @@ def main() -> None:
         else:
             contenu.append((rendre_slides(deck, '.etudiant', 'pdf', args.reconstruire), f'slides/{deck.stem}.pdf'))
     for sujet in sujets:
-        contenu.append((rendre_doc(sujet, args.reconstruire), f'tp/{sujet.stem}.pdf'))
-        if veut_docx(sujet):   # « docx: true » dans l'en-tête : version Word à remplir, jointe au PDF
+        # « docx: true » dans l'en-tête : les étudiants reçoivent le Word à remplir, sans le PDF qui ferait doublon.
+        if args.formateur or not veut_docx(sujet):
+            contenu.append((rendre_doc(sujet, args.reconstruire), f'tp/{sujet.stem}.pdf'))
+        if veut_docx(sujet):
             contenu.append((rendre_doc(sujet, args.reconstruire, 'docx'), f'tp/{sujet.stem}.docx'))
+        if sujet in memos:     # fiche mémo remise avec ce TP
+            contenu.append((rendre_doc(memos[sujet], args.reconstruire), f'tp/{memos[sujet].stem}.pdf'))
         corrige = sujet.with_name(sujet.stem + '.solution.md')
         if args.formateur and corrige.exists():
             contenu.append((rendre_doc(corrige, args.reconstruire), f'tp/corriges/{corrige.stem}.pdf'))

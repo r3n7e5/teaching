@@ -1,7 +1,7 @@
 ---
 title: "TP 2 — Lire une fonction"
 sous-titre: "Corrigé"
-version: "2.0"
+version: "1.0"
 numerotation: false
 ---
 
@@ -195,5 +195,4 @@ Les arguments de `printf` sont dans `rcx` (le format), `edx` (`i`) et `r8d` (`f(
 
 | Version | Date | Modifications |
 |---|---|---|
-| 2.0 | Décembre 2026 | Refonte pour 2026-2027 : passage au format Markdown ; méthode de lecture et légende des listings IDA ; exercice 2 guidé pas à pas, sur le listing d'origine ; ajout de l'exercice 3 (boucle, tableau, canari de pile) et du bonus 64 bits ; options `gcc` complétées. |
-| 1.0 | 2025-2026 | Version d'origine (`_old/TP 2.docx`). |
+| 1.0 | Décembre 2026 | Première version sous cette forme, refonte du TP 2025-2026 (`_old/TP 2.docx`) : passage au format Markdown ; méthode de lecture et légende des listings IDA ; exercice 2 guidé pas à pas, sur le listing d'origine ; ajout de l'exercice 3 (boucle, tableau, canari de pile) et du bonus 64 bits ; options `gcc` complétées. |

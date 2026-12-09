@@ -3,6 +3,7 @@ marp: true
 theme: eliden
 paginate: true
 title: "Assembleur x86 : animations"
+version: "1.0"
 lang: fr-FR
 ---
 

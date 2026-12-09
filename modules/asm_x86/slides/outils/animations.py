@@ -400,6 +400,7 @@ marp: true
 theme: eliden
 paginate: true
 title: "Assembleur x86 : animations"
+version: "1.0"
 lang: fr-FR
 ---
 
@@ -575,7 +576,7 @@ kbd {{ padding: 1px 6px; border: 1px solid {FILET}; border-bottom-width: 2px; ba
   <button id="auto">Lecture</button>
   <span id="rang"></span>
   <div id="points"></div>
-  <span class="aide"><kbd>←</kbd> <kbd>→</kbd> étape · <kbd>Espace</kbd> lecture · <kbd>1</kbd> <kbd>2</kbd> animation</span>
+  <span class="aide"><kbd>←</kbd> <kbd>→</kbd> étape · <kbd>Espace</kbd> lecture · <kbd>1</kbd> <kbd>2</kbd> animation · v1.0 · © 2026-2027 ELIDEN — Renan DARCEL, tous droits réservés</span>
 </footer>
 <script>
 (function () {{

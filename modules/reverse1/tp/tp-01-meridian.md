@@ -1,6 +1,7 @@
 ---
 title: "TP 1 — Meridian"
 sous-titre: "Travaux pratiques"
+version: "1.0"
 numerotation: false
 docx: true          # version Word à remplir et à rendre, en plus du PDF
 ---

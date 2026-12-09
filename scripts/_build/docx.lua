@@ -114,8 +114,10 @@ function Pandoc(doc)
   end
 
   local debut = pandoc.List()
-  if texte('droits-mention') then
-    debut:insert(pandoc.Div({ pandoc.Para { pandoc.Str(texte('droits-mention')) } }, { ['custom-style'] = 'Mention' }))
+  if texte('droits-titulaire') then   -- même texte que sous le bandeau du PDF (template.html)
+    local mention = '© ' .. (texte('annee') and texte('annee') .. ' ' or '') .. texte('droits-titulaire')
+      .. '. Tous droits réservés, sauf mentions contraires. ' .. (texte('droits-mention') or '')
+    debut:insert(pandoc.Div({ pandoc.Para { pandoc.Str(mention) } }, { ['custom-style'] = 'Mention' }))
   end
   -- Documents à rendre (TP, TD, évaluations) : l'étudiant s'identifie en tête. « docx-nom: false » pour l'éviter.
   local genre = texte('sous-titre') or ''

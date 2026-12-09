@@ -164,6 +164,8 @@ def build_theme(meta: dict[str, str]) -> str:
     css = re.sub(r'url\("(fonts/[^"]+)"\)', lambda m: f'url("{data_uri(BUILD / m.group(1))}")', css)
 
     pied = ' · '.join(x for x in ('ELIDEN', meta.get('client'), meta.get('annee')) if x)
+    if meta.get('version'):                       # « version: "1.0" » dans l'en-tête du deck
+        pied += f" · v{meta['version']}"
     if meta.get('droits-court'):
         pied = f'© {pied}'
     bas_couverture = ' · '.join(x for x in (meta.get('client'), meta.get('annee')) if x)

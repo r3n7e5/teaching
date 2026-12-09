@@ -1,7 +1,7 @@
 ---
 title: "TP 1 — Du C à l'assembleur"
 sous-titre: "Travaux pratiques"
-version: "2.0"
+version: "1.0"
 numerotation: false
 docx: true          # version Word à remplir et à rendre, en plus du PDF
 ---
@@ -25,26 +25,24 @@ Chaque exercice a donc deux temps :
 - **En C** : on révise une notion que vous connaissez déjà ;
 - **En assembleur** : on regarde ce que cette même notion devient une fois compilée.
 
-Tout le TP est en **x86 32 bits, syntaxe Intel** : `mov destination, source`. Un mémo « C ↔ assembleur » est donné en annexe, à la dernière page.
+Tout le TP est en **x86 32 bits, syntaxe Intel** : `mov destination, source`. Vous recevrez un mémo « C ↔ assembleur » à la fin du TP : d'ici là, construisez le vôtre.
 
 # Exercice 1 — Les types et leur taille [15 min]{.points}
 
 ## En C
 
-Quels sont les types de base du langage C ?
-
-::: {.reponse lignes=2}
-:::
-
-Complétez le tableau : combien d'octets occupe chaque type sur une architecture **32 bits** ?
+Quels sont les types de base du langage C, et combien d'octets occupe chacun sur une architecture **32 bits** ? Pensez aux variantes `short` et `long`.
 
 ::: grille
-| Type C | Taille (octets) | | Type C | Taille (octets) |
-|---|---|---|---|---|
-| `char` | | | `long long` | |
-| `short` | | | `float` | |
-| `int` | | | `double` | |
-| `long` | | | pointeur (`char *`, `int *`…) | |
+| Type C | Taille (octets) | Ce qu'on y range |
+|---|---|---|
+| | | |
+| | | |
+| | | |
+| | | |
+| | | |
+| | | |
+| | | |
 :::
 
 Quel opérateur du C donne la taille d'un type ou d'une variable ?
@@ -614,36 +612,3 @@ Si la compilation échoue sur un `#include`, il manque les bibliothèques 32 bit
 :::
 
 Idées : remplacez `int` par `unsigned int` dans `max` et regardez quel saut change ; remplacez `-O0` par `-O2` dans la fonction B et essayez de la relire.
-
-# Annexe — Mémo C ↔ assembleur {.saut-page}
-
-| En C | En assembleur x86 (32 bits, syntaxe Intel) |
-|---|---|
-| `a = b;` | `mov a, b` |
-| `a = *p;` / `*p = a;` | `mov eax, [ebx]` / `mov [ebx], eax` |
-| `p = &a;` | `lea eax, [ebp-8]` |
-| `t[i]` (tableau d'`int`) | `[eax+ecx*4]` |
-| `s[i]` (tableau de `char`) | `byte ptr [eax+ecx]` |
-| `p->champ` | `[eax+8]` |
-| variable locale / argument | `[ebp-4]`, `[ebp-8]`… / `[ebp+8]`, `[ebp+12]`… |
-| `a + b`, `a - b`, `a * b` | `add`, `sub`, `imul` |
-| `a / b`, `a % b` | `cdq` puis `idiv` : quotient dans `eax`, reste dans `edx` |
-| `a++`, `a--`, `-a` | `inc`, `dec`, `neg` |
-| `a & b`, `a | b`, `a ^ b`, `~a` | `and`, `or`, `xor`, `not` |
-| `a << n`, `a >> n` | `shl` ; `shr` (non signé) ou `sar` (signé) |
-| `a = 0;` | `xor eax, eax` |
-| `if (a == b)` | `cmp a, b` puis `jne` (on saute si c'est **faux**) |
-| `if (a < b)` | `cmp a, b` puis `jge` (signé) ou `jae` (non signé) |
-| `if (a == 0)` | `test eax, eax` puis `jne` |
-| `while`, `for` | un saut conditionnel **vers l'arrière** |
-| `f(a, b);` | `push b` / `push a` / `call f` / `add esp, 8` |
-| `return x;` | `mov eax, x` puis `ret` |
-| début / fin de fonction | `push ebp` / `mov ebp, esp` … `mov esp, ebp` / `pop ebp` / `ret` |
-
-| Registre | Rôle |
-|---|---|
-| `eax` | calculs, **valeur de retour** |
-| `ebx`, `ecx`, `edx`, `esi`, `edi` | calculs, compteurs, adresses |
-| `ebp` | base de la *frame* : arguments en `[ebp+…]`, variables locales en `[ebp-…]` |
-| `esp` | sommet de la pile |
-| `eip` | adresse de la prochaine instruction |

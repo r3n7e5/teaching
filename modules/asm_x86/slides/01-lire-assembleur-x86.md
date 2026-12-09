@@ -3,6 +3,7 @@ marp: true
 theme: eliden
 paginate: true
 title: "Assembleur x86 : lire le code que produit le compilateur"
+version: "1.0"
 lang: fr-FR
 ---
 
@@ -307,9 +308,9 @@ Seuls ESP et EBP ont un rôle imposé par les conventions ; les autres noms sont
 <text x="820" y="24" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:16px" fill="#5f6f75">8 | 7</text>
 <text x="1080" y="24" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-size:16px" fill="#5f6f75">bit 0</text>
 <rect x="40" y="36" width="1040" height="56" fill="#0c3542"/>
-<text x="560" y="72" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:600" fill="#f3f5f2">EAX : 32 bits (int, pointeur)</text>
+<text x="560" y="72" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:600" fill="#f3f5f2">EAX : 32 bits</text>
 <rect x="560" y="104" width="520" height="56" fill="#3d5f68"/>
-<text x="820" y="140" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:600" fill="#f3f5f2">AX : 16 bits (short)</text>
+<text x="820" y="140" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:600" fill="#f3f5f2">AX : 16 bits</text>
 <rect x="560" y="172" width="256" height="56" fill="#e7eef0"/>
 <text x="688" y="208" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:600" fill="#0c3542">AH : 8 bits</text>
 <rect x="824" y="172" width="256" height="56" fill="#f2a93b"/>
@@ -318,10 +319,11 @@ Seuls ESP et EBP ont un rôle imposé par les conventions ; les autres noms sont
 
 - `al`, `ax` et `eax` sont **le même registre**, vu sur 8, 16 ou 32 bits
 - Même découpage pour `ebx`, `ecx`, `edx` ; `si`, `di`, `bp`, `sp` en 16 bits seulement
-- Voir `al` dans un listing : on manipule très probablement un **`char`**
+- Écrire dans `al` ne change **pas** le reste de `eax`
 
 <!--
 Question à la salle : EAX vaut 0x12345678. Que valent AX, AH, AL ? → 0x5678, 0x56, 0x78.
+Ne pas citer ici les types C correspondants : c'est l'exercice 1 du TP1.
 Écrire dans AL ne touche pas aux 24 bits du haut de EAX. D'où les instructions d'extension : movzx (complète avec des zéros, type non signé) et movsx (recopie le bit de signe, type signé).
 -->
 
@@ -356,32 +358,33 @@ Question à la salle : EAX vaut 0x12345678. Que valent AX, AH, AL ? → 0x5678, 
 </div>
 
 <!--
+Question fréquente : EIP désigne-t-il l'instruction en cours ou la suivante ? La SUIVANTE (définition du manuel Intel). Deux preuves : call empile EIP comme adresse de retour, et c'est l'adresse de l'instruction qui suit le call ; la distance d'un saut relatif se compte depuis l'instruction suivante.
+La confusion vient du débogueur : arrêté sur une ligne, il montre EIP égal à l'adresse de cette ligne. Mais elle n'est pas encore exécutée : c'est bien la prochaine à l'être.
 Prendre le contrôle d'EIP, c'est prendre le contrôle du programme : tout le principe d'un débordement de tampon sur la pile.
+CF et OF : ne pas détailler ici, c'est l'objet de l'exercice 2 du TP1. L'explication (« déborder », exemples sur 8 bits) est dans le deck de correction tp-01-du-c-a-l-assembleur.solution.
 ZF est de loin le plus utilisé : « le résultat est nul » veut aussi dire « les deux valeurs comparées sont égales ».
 Registres de segment (CS, DS, SS, ES, FS, GS) : hérités du 8086, presque invisibles aujourd'hui. À connaître seulement : FS (32 bits) et GS (64 bits) servent à Windows pour atteindre les structures du thread (TEB, PEB), ce qui revient dans les techniques d'anti-débogage.
 -->
 
 ---
 
-## Des types du C aux tailles
+## byte, word, dword : les tailles
 
 Le processeur ne connaît pas les types du C : seulement des **tailles**.
 
-| Type C (32 bits) | Taille | Mot-clé assembleur | Registre typique |
-|---|---|---|---|
-| `char` | 1 octet | `byte ptr` | `al` |
-| `short` | 2 octets | `word ptr` | `ax` |
-| `int`, `long`, `float` | 4 octets | `dword ptr` | `eax` |
-| pointeur (`char *`, `int *`…) | 4 octets | `dword ptr` | `eax` |
-| `long long`, `double` | 8 octets | `qword ptr` | `edx:eax` |
+| Mot-clé | Taille | Registre de cette taille |
+|---|---|---|
+| `byte ptr` | 1 octet | `al` |
+| `word ptr` | 2 octets | `ax` |
+| `dword ptr` | 4 octets | `eax` |
+| `qword ptr` | 8 octets | `rax` (64 bits) |
 
 `mov byte ptr [eax], 0` et `mov dword ptr [eax], 0` : même adresse, mais 1 ou 4 octets écrits.
 
 <!--
+Ne pas faire le lien avec les types du C ici : c'est l'exercice 1 du TP1. Le tableau des types C et de leurs tailles est dans le deck de correction.
 Le « mot » (word) fait 16 bits : c'est la taille des registres du 8086, et le vocabulaire est resté. dword = double word, qword = quad word.
 Signé ou non signé ? Rien ne le dit dans les données : c'est le choix des instructions qui le trahit (jl ou jb, sar ou shr, movsx ou movzx). On y revient au chapitre 4.
-En 64 bits : les pointeurs passent à 8 octets ; int reste à 4 ; long vaut 8 sous Linux et 4 sous Windows.
-Les flottants passent par des registres à part (x87, SSE) : hors programme.
 -->
 
 ---
@@ -423,34 +426,77 @@ Piège classique du TP1 : une chaîne écrite par un mov de 4 octets apparaît i
 
 ---
 
-## L'organisation de la mémoire
+## La mémoire d'un programme Windows 32 bits
 
-<div class="colonnes d-1-2">
-<div>
-
-| Zone | En C |
-|---|---|
-| **Code** (`.text`) | les fonctions |
-| **Données** (`.data`, `.bss`) | variables globales, chaînes |
-| **Tas** (*heap*) | `malloc`, `free` |
-| **Pile** (*stack*) | **variables locales**, arguments |
-
-Une *frame* de pile par appel de fonction : elle contient aussi l'**adresse de retour**.
-
-</div>
-<div class="pile">
-<div>Code, puis données</div>
-<div>Tas : vers les adresses hautes</div>
-<div>Bibliothèques partagées</div>
-<div>Pile : vers les adresses basses</div>
-</div>
-</div>
+<svg viewBox="0 0 1120 500" width="1120" height="500" xmlns="http://www.w3.org/2000/svg">
+<text x="310" y="14" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:15px" fill="#5f6f75">adresses basses</text>
+<rect x="150" y="22" width="320" height="32" fill="#fff" stroke="#0c3542" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="310" y="44" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:16px" fill="#5f6f75">interdit</text>
+<text x="138" y="34" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0x00000000</text>
+<text x="570" y="44" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">le pointeur NULL tombe ici : y accéder fait planter</text>
+<rect x="150" y="54" width="320" height="42" fill="#fdf1dd" stroke="#0c3542" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="310" y="81" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:16px" fill="#5f6f75">réservé à la pile</text>
+<text x="138" y="60" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0x000B0000</text>
+<text x="570" y="81" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">la place pour grandir : 1 Mo en tout, par défaut</text>
+<rect x="150" y="96" width="320" height="16" fill="#c0392b" stroke="#0c3542" stroke-width="1.5"/>
+<text x="570" y="110" style="font-family:InterVar,sans-serif;font-size:18px" fill="#c0392b">page de garde : l'alarme quand la pile grandit</text>
+<rect x="150" y="112" width="320" height="48" fill="#f2a93b" stroke="#0c3542" stroke-width="1.5"/>
+<text x="310" y="142" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:20px" fill="#0c3542">Pile (stack)</text>
+<text x="490" y="142" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#b0700e">rw-</text>
+<text x="570" y="142" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">une <tspan font-weight="700">frame</tspan> par appel de fonction : esp, ebp</text>
+<rect x="150" y="160" width="320" height="28" fill="#fff" stroke="#0c3542" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="310" y="180" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:16px" fill="#5f6f75">libre</text>
+<text x="138" y="166" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0x001B0000</text>
+<rect x="150" y="188" width="320" height="44" fill="#0c3542" stroke="#0c3542" stroke-width="1.5"/>
+<text x="310" y="216" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:20px" fill="#f3f5f2">.text</text>
+<text x="138" y="194" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0x00400000</text>
+<text x="490" y="216" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#b0700e">r-x</text>
+<text x="570" y="216" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">le <tspan font-weight="700">code</tspan> : les instructions, là où pointe eip</text>
+<rect x="150" y="232" width="320" height="32" fill="#3d5f68" stroke="#0c3542" stroke-width="1.5"/>
+<text x="310" y="254" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:20px" fill="#f3f5f2">.rdata</text>
+<text x="490" y="254" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#b0700e">r--</text>
+<text x="570" y="254" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">les constantes : chaînes littérales</text>
+<rect x="150" y="264" width="320" height="32" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
+<text x="310" y="286" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:20px" fill="#0c3542">.data</text>
+<text x="490" y="286" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#b0700e">rw-</text>
+<text x="570" y="286" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">les variables globales</text>
+<rect x="150" y="296" width="320" height="50" fill="#fdf1dd" stroke="#0c3542" stroke-width="1.5"/>
+<text x="310" y="327" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:20px" fill="#0c3542">Tas (heap)</text>
+<text x="138" y="302" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0x00B70000</text>
+<text x="490" y="327" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#b0700e">rw-</text>
+<text x="570" y="327" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">alloué à la demande, pendant l'exécution</text>
+<rect x="150" y="346" width="320" height="46" fill="#fff" stroke="#0c3542" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="310" y="375" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:16px" fill="#5f6f75">libre</text>
+<rect x="150" y="392" width="320" height="38" fill="#3d5f68" stroke="#0c3542" stroke-width="1.5"/>
+<text x="310" y="417" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:20px" fill="#f3f5f2">DLL</text>
+<text x="138" y="398" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0x75000000</text>
+<text x="490" y="417" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#b0700e">r-x…</text>
+<text x="570" y="417" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">kernel32, ntdll… : les fonctions de Windows</text>
+<rect x="150" y="430" width="320" height="38" fill="#061c24" stroke="#0c3542" stroke-width="1.5"/>
+<text x="310" y="455" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:20px" fill="#f3f5f2">Noyau</text>
+<text x="138" y="436" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0x80000000</text>
+<text x="570" y="455" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">réservé au système : inaccessible au programme</text>
+<text x="138" y="468" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0xFFFFFFFF</text>
+<text x="310" y="486" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:15px" fill="#5f6f75">adresses hautes</text>
+<polyline points="144,200 132,200 132,277 144,277" fill="none" stroke="#0c3542" stroke-width="2.5"/>
+<text x="122" y="256.5" text-anchor="end" style="font-family:Jost,sans-serif;font-weight:600;font-size:18px" fill="#0c3542">le .exe</text>
+<line x1="446" y1="134" x2="446" y2="70" stroke="#b0700e" stroke-width="5"/><polygon points="446,60 437,74 455,74" fill="#b0700e"/>
+<line x1="446" y1="332" x2="446" y2="370" stroke="#b0700e" stroke-width="5"/><polygon points="446,380 437,366 455,366" fill="#b0700e"/>
+<text x="570" y="375" style="font-family:InterVar,sans-serif;font-size:17px" fill="#b0700e">le tas grandit, en général, vers les adresses hautes</text>
+<text x="570" y="179" style="font-family:InterVar,sans-serif;font-size:17px" fill="#b0700e">la pile grandit vers les adresses basses</text>
+</svg>
 
 <!--
-Convention de tout le module : adresses basses en haut, comme dans IDA, x64dbg ou gdb. Les flèches du thème n'indiquent ici que l'ordre de lecture. Le tas et la pile grandissent l'un vers l'autre.
-Chaque processus a son propre espace d'adressage virtuel de 4 Go en 32 bits. Démo possible sous Linux : cat /proc/self/maps.
-Bibliothèques partagées : .dll sous Windows, .so sous Linux.
-À retenir pour lire un listing : une adresse fixe (0x00403000) = variable globale ou chaîne ; [ebp-…] = variable locale ; [ebp+…] = argument ; une adresse rendue par malloc dans EAX = tas.
+Adresses relevées le 09/12/2026 sur un programme 32 bits (Windows 11, pile de 1 Mo, la taille par défaut de Visual Studio). Les hauteurs ne sont pas à l'échelle. Convention de tout le module : adresses basses en haut, comme dans IDA, x64dbg ou gdb.
+L'exécutable est chargé en 0x00400000 (ImageBase par défaut) : d'où les sub_401000 d'IDA, la section .text commençant en 0x00401000. Avec l'ASLR, l'exécutable, la pile, le tas et les DLL peuvent changer de place d'un lancement à l'autre.
+La pile est AVANT l'exécutable et grandit vers les adresses basses ; le tas est après et s'en éloigne : ils ne vont pas l'un vers l'autre. Dans x64dbg ou IDA, esp vaut donc typiquement 0x0019F… ou 0x001AF….
+Page de garde : quand le programme la touche, Windows agrandit la pile et déplace la garde. Si la place réservée est épuisée (récursion infinie) : exception « stack overflow ».
+ATTENTION, MinGW : sa pile fait 2 Mo par défaut, elle ne tient plus avant 0x00400000 et Windows la place APRÈS l'exécutable (0x00420000 à 0x00620000 dans le même essai). À savoir si un étudiant le remarque sur un binaire compilé avec gcc.
+Chaque thread a sa propre pile, et un processus peut avoir plusieurs tas : le schéma montre le cas le plus simple. Sur un Windows 64 bits, un programme 32 bits garde par défaut la même limite de 2 Go (0x7FFEFFFF relevé).
+Sous Linux 32 bits, l'ordre est différent : code, données, tas en bas ; bibliothèques ; pile tout en haut, juste avant le noyau (0xC0000000). Tas et pile y grandissent l'un vers l'autre : c'est le schéma qu'on trouve dans beaucoup de livres.
+Droits : r = lecture, w = écriture, x = exécution. Aucune zone n'est à la fois inscriptible et exécutable : c'est la protection DEP (NX), contre l'exécution de code injecté dans la pile ou le tas.
+Volontairement absent du schéma : où vont les variables locales et les blocs de malloc. C'est demandé à l'exercice 8 du TP1.
+À retenir pour lire un listing : une adresse fixe (0x00403000) = variable globale ou chaîne.
 -->
 
 ---
@@ -485,6 +531,85 @@ Les **crochets** `[ ]` = « ce qu'il y a **à cette adresse** » : c'est l'étoi
 mov ne déplace rien malgré son nom : la source est inchangée.
 Interdit : mov [a], [b] (pas de mémoire vers mémoire). D'où le va-et-vient permanent par EAX dans le code non optimisé : lire dans un registre, puis écrire.
 C'est de très loin l'instruction la plus fréquente : dans un programme ordinaire, une instruction sur trois environ. (À VÉRIFIER si on veut donner un chiffre précis.)
+-->
+
+---
+
+## À vous : que lit-on ici ?
+
+```nasm
+mov  edx, [eax+ecx*4]
+```
+
+| `ecx` | Adresse lue |
+|---|---|
+| 0 | `eax` |
+| 1 | `eax + 4` |
+| 2 | `eax + 8` |
+| 3 | `eax + 12` |
+
+<div class="question">Que contient <code>eax</code> ? Que représente <code>ecx</code> ? Pourquoi <code>* 4</code> ?</div>
+
+<div class="question">Comment l'écririez-vous en C ?</div>
+
+<!--
+⏱ 2 minutes, laisser chercher avant de passer à la diapo suivante, qui donne la réponse.
+Relances, dans l'ordre : de combien avance l'adresse quand ecx augmente de 1 ? Quel type du C fait 4 octets ? Qu'est-ce qui, en C, range des valeurs de même taille les unes à la suite des autres ?
+Réponse : eax = l'adresse de début d'un tableau, ecx = l'indice i, 4 = la taille d'une case. C'est edx = t[i], avec int t[].
+Nuance : 4 octets, c'est aussi un unsigned, un float ou un pointeur (en 32 bits). « Tableau d'int » est l'hypothèse la plus probable ; l'usage fait ensuite de edx la confirme.
+Prolonger : et avec [eax+ecx] ? (char) et [eax+ecx*2] ? (short)
+-->
+
+---
+
+<!-- formateur -->
+
+## Correction : un tableau d'int
+
+<svg viewBox="0 0 1120 150" width="1120" height="150" xmlns="http://www.w3.org/2000/svg">
+<text x="185" y="24" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px" fill="#5f6f75">ecx = 0</text>
+<rect x="60" y="36" width="250" height="62" fill="#fdf1dd" stroke="#0c3542" stroke-width="1.5"/>
+<line x1="122.5" y1="36" x2="122.5" y2="46" stroke="#0c3542"/>
+<line x1="185" y1="36" x2="185" y2="46" stroke="#0c3542"/>
+<line x1="247.5" y1="36" x2="247.5" y2="46" stroke="#0c3542"/>
+<text x="185" y="76" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:24px;font-weight:600" fill="#0c3542">t[0]</text>
+<text x="60" y="124" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#5f6f75">eax</text>
+<text x="435" y="24" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px" fill="#5f6f75">ecx = 1</text>
+<rect x="310" y="36" width="250" height="62" fill="#fdf1dd" stroke="#0c3542" stroke-width="1.5"/>
+<line x1="372.5" y1="36" x2="372.5" y2="46" stroke="#0c3542"/>
+<line x1="435" y1="36" x2="435" y2="46" stroke="#0c3542"/>
+<line x1="497.5" y1="36" x2="497.5" y2="46" stroke="#0c3542"/>
+<text x="435" y="76" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:24px;font-weight:600" fill="#0c3542">t[1]</text>
+<text x="310" y="124" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#5f6f75">eax+4</text>
+<text x="685" y="24" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px" fill="#b0700e">ecx = 2</text>
+<rect x="560" y="36" width="250" height="62" fill="#f2a93b" stroke="#0c3542" stroke-width="1.5"/>
+<line x1="622.5" y1="36" x2="622.5" y2="46" stroke="#0c3542"/>
+<line x1="685" y1="36" x2="685" y2="46" stroke="#0c3542"/>
+<line x1="747.5" y1="36" x2="747.5" y2="46" stroke="#0c3542"/>
+<text x="685" y="76" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:24px;font-weight:600" fill="#0c3542">t[2]</text>
+<text x="560" y="124" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#5f6f75">eax+8</text>
+<text x="935" y="24" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px" fill="#5f6f75">ecx = 3</text>
+<rect x="810" y="36" width="250" height="62" fill="#fdf1dd" stroke="#0c3542" stroke-width="1.5"/>
+<line x1="872.5" y1="36" x2="872.5" y2="46" stroke="#0c3542"/>
+<line x1="935" y1="36" x2="935" y2="46" stroke="#0c3542"/>
+<line x1="997.5" y1="36" x2="997.5" y2="46" stroke="#0c3542"/>
+<text x="935" y="76" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:24px;font-weight:600" fill="#0c3542">t[3]</text>
+<text x="810" y="124" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#5f6f75">eax+12</text>
+<text x="1060" y="146" text-anchor="end" style="font-family:InterVar,sans-serif;font-size:16px" fill="#5f6f75">une case = 4 octets</text></svg>
+
+| Dans `[eax+ecx*4]` | C'est… |
+|---|---|
+| `eax` | l'**adresse de début** du tableau : `t` |
+| `ecx` | l'**indice** : `i` |
+| `4` | la **taille d'une case** : `sizeof(int)` |
+
+`mov edx, [eax+ecx*4]` se lit donc **`x = t[i];`** avec `int t[]`.
+
+<!--
+Diapo retirée de la version étudiant.
+Le processeur fait en une instruction ce que le C cache derrière t[i] : adresse de début + indice * taille d'une case.
+Nuance : une case de 4 octets peut aussi être un unsigned, un float ou un pointeur. « Tableau d'int » est l'hypothèse la plus probable ; l'usage fait ensuite de edx la confirme (un calcul : un entier ; des crochets autour de edx : un pointeur).
+Prolonger : [eax+ecx] ? tableau de char. [eax+ecx*2] ? tableau de short. [eax+ecx*8] ? tableau de double ou de long long.
 -->
 
 ---
@@ -591,43 +716,67 @@ mul et div ont des opérandes implicites (EAX, EDX) : c'est une source d'erreur 
 
 ---
 
-## idiv, div : diviser
+## idiv : une division, deux résultats
 
-La division a des opérandes **implicites** : on divise `edx:eax`.
+Comme à l'école : **17 = 5 × 3 + 2**
 
 <div class="colonnes">
 <div>
 
 ```nasm
-mov  eax, [ebp+8]         ; a
-cdq                       ; prépare edx
-idiv dword ptr [ebp+12]   ; / b
+mov  eax, 17
+mov  ecx, 5
+cdq             ; prépare edx
+idiv ecx        ; divise par 5
 ```
 
-Après `idiv` :
-
-- **`eax`** = quotient : `a / b`
-- **`edx`** = reste : `a % b`
+On n'écrit que le **diviseur** : le nombre à diviser est toujours au même endroit.
 
 </div>
 <div>
 
-| | Signé | Non signé |
+| Après `idiv ecx` | Valeur | En C |
 |---|---|---|
-| Diviser | `idiv` | `div` |
-| Préparer `edx` | `cdq` | `xor edx, edx` |
+| `eax` : **quotient** | 3 | `17 / 5` |
+| `edx` : **reste** | 2 | `17 % 5` |
 
-Un `mov eax, edx` juste après une division : le programme voulait le **modulo**.
+Le C a deux opérateurs. Le processeur calcule **les deux d'un coup**.
 
 </div>
 </div>
 
 <!--
-Sortie réelle de gcc -m32 -O0 pour int divise(int a, int b) { return a / b; }.
-cdq (convert double to quad) étend le signe de EAX dans EDX : EDX vaut 0 si EAX est positif, 0xFFFFFFFF sinon.
-Sur 8 bits : div bl divise AX par BL, quotient dans AL, reste dans AH (question du TP1).
-Division par zéro : exception matérielle (#DE) ; sous Linux le programme reçoit SIGFPE.
-Dès qu'on active l'optimisation, une division par une constante est remplacée par une multiplication par un « nombre magique » suivie de décalages : savoir que ça existe pour ne pas rester bloqué devant.
+Rester sur des nombres positifs : le signe et le rôle de cdq sont sur la diapo suivante.
+Conséquence pour la lecture : idiv écrase toujours eax ET edx. Si edx contenait quelque chose d'utile, le compilateur l'a sauvé avant.
+Ne pas donner ici la lecture « mov eax, edx après une division » : c'est l'exercice 6 du TP1, traité dans le deck de correction.
+Division par zéro : exception matérielle (#DE), le programme plante.
+-->
+
+---
+
+## cdq : pourquoi préparer edx ?
+
+On ne divise pas `eax`, mais **64 bits** à cheval sur deux registres : `edx:eax`.
+
+Exemple : `-17 / 5`, avec `eax = 0xFFFFFFEF` (-17)
+
+| `edx` rempli avec… | `edx:eax` vaut | Quotient |
+|---|---|---|
+| des zéros : `xor edx, edx` | 4 294 967 279 | 858 993 455 : **faux** |
+| le signe : `cdq` | -17 | -3 : **juste** |
+
+| À reconnaître dans un listing | Division de… |
+|---|---|
+| `cdq` puis `idiv` | `int` (signé) |
+| `xor edx, edx` puis `div` | `unsigned` (non signé) |
+
+<!--
+L'essentiel est le tableau du bas : deux motifs à reconnaître. Le reste explique pourquoi ; à passer vite si la salle fatigue.
+L'image : agrandir un nombre de 32 à 64 bits sans changer sa valeur. Positif : on complète avec des 0. Négatif : avec des 1. cdq recopie le bit de signe de eax dans tout edx : edx vaut 0 ou 0xFFFFFFFF.
+Pourquoi 64 bits ? C'est l'inverse de la multiplication : mul range son résultat dans edx:eax, div repart de là.
+Valeurs vérifiées par exécution. Reste de -17 / 5 : -2 (le reste a le signe du nombre divisé, en C comme pour idiv).
+Si edx n'est pas préparé du tout, il contient un reste de calcul : résultat faux, ou plantage si le quotient ne tient pas sur 32 bits.
+Dès qu'on active l'optimisation, une division par une constante devient une multiplication par un « nombre magique » suivie de décalages : savoir que ça existe pour ne pas rester bloqué devant.
 -->
 
 ---
@@ -730,6 +879,29 @@ Variante : et ZF après le dec ? → 0, le résultat (24) n'est pas nul. Transit
 
 ---
 
+<!-- formateur -->
+
+## Correction : que vaut eax ?
+
+| Instruction | En C | `eax` | `ecx` |
+|---|---|---|---|
+| `mov eax, 5` | `a = 5;` | **5** | ? |
+| `mov ecx, eax` | `c = a;` | 5 | **5** |
+| `shl ecx, 2` | `c = c * 4;` | 5 | **20** |
+| `add eax, ecx` | `a = a + c;` | **25** | 20 |
+| `xor ecx, ecx` | `c = 0;` | 25 | **0** |
+| `dec eax` | `a--;` | **24** | 0 |
+
+À la fin : **`eax = 24`** (`0x18`) et **`ecx = 0`**.
+
+<!--
+Diapo retirée de la version étudiant (le quiz se fait en séance).
+La méthode à retenir : une colonne par registre, une ligne par instruction. C'est ce qu'ils feront sur papier en TP.
+À faire remarquer : mov, shl et add calculent ensemble 5 + 5 * 4 = 5 * 5. Un compilateur multiplie souvent par 5 de cette façon, ou avec lea eax, [eax+eax*4].
+-->
+
+---
+
 <!-- _class: chapitre -->
 
 ### 04
@@ -802,34 +974,81 @@ Sécurité : 0xFFFFFFFF vaut -1 en signé (plus petit que tout) et 4 294 967 295
 
 ---
 
+## Pourquoi la condition s'inverse
+
+<div class="colonnes">
+<div>
+
+**En C** : quand est-ce que j'**entre** ?
+
+```c
+if (a < b) {
+    bloc();
+}
+suite();
+```
+
+</div>
+<div>
+
+**Processeur** : quand est-ce que je **saute** ?
+
+```c
+    if (a >= b) goto apres;
+    bloc();
+apres:
+    suite();
+```
+
+</div>
+</div>
+
+- Sans saut, le processeur passe à la ligne **suivante** : il entre dans le bloc tout seul
+- Le saut ne sert donc qu'à **éviter** le bloc, quand la condition est **fausse**
+- Le contraire de `a < b`, c'est `a >= b` : d'où **`jge`**
+
+<!--
+L'image : un couloir avec une pièce sur le chemin. Le C dit « entre si tu as un badge » ; le processeur marche tout droit, donc on lui dit « si tu n'as PAS de badge, contourne ».
+Les deux codes font exactement la même chose : le faire vérifier avec a = 1, b = 5 puis a = 5, b = 1.
+Le goto existe vraiment en C. On ne l'écrit presque jamais, mais c'est la meilleure étape entre le C et l'assembleur : une ligne « if (…) goto » = un cmp et un saut.
+Piège : le contraire de < est >=, pas >. Les paires : < et >=, > et <=, == et !=.
+Pour retrouver le C depuis un listing, on refait le chemin à l'envers : on lit le saut, on inverse sa condition, on obtient celle du if.
+-->
+
+---
+
 ## if / else
 
 <div class="colonnes">
 <div>
 
 ```c
-int max(int a, int b)
+int ecart(int a, int b)
 {
-    if (a > b)
-        return a;
+    if (a < b)
+        return b - a;
     else
-        return b;
+        return a - b;
 }
 ```
 
-Le compilateur **inverse** la condition : il saute par-dessus le bloc quand elle est **fausse**.
+**`jge`** (*greater or equal*) : `>=`
+
+Le contraire du `<` écrit en C.
 
 </div>
 <div class="log">
 
 ```nasm
   mov  eax, [ebp+8]    ; a
-  cmp  eax, [ebp+12]   ; a ? b
-  jle  sinon           ; a <= b
-  mov  eax, [ebp+8]    ; return a
+  cmp  eax, [ebp+12]   ; compare a et b
+  jge  sinon           ; if (a >= b) goto sinon
+  mov  eax, [ebp+12]   ; b
+  sub  eax, [ebp+8]    ; - a
   jmp  fin
 sinon:
-  mov  eax, [ebp+12]   ; return b
+  mov  eax, [ebp+8]    ; a
+  sub  eax, [ebp+12]   ; - b
 fin:
   pop  ebp
   ret
@@ -840,9 +1059,10 @@ fin:
 
 <!--
 Sortie réelle de gcc -m32 -O0 (étiquettes renommées, prologue retiré).
-Point à faire trouver : le C dit « > », l'assembleur dit jle (« <= »). Pour retrouver le C, on inverse le saut.
+Point à faire trouver : le C dit « < », l'assembleur dit jge (« >= »). Pour retrouver le C, on inverse le saut.
 Le jmp fin qui saute par-dessus le bloc « sinon » est la signature d'un if / else. Sans else : un seul saut conditionnel, pas de jmp.
-Signé : jle (les arguments sont des int). Avec des unsigned, on aurait eu jbe.
+Signé : jge (les arguments sont des int). Avec des unsigned, on aurait eu jae.
+Exemple volontairement différent de celui du TP1 (la fonction max) : les étudiants ont les slides sous les yeux.
 Dans IDA, la vue graphe dessine ces blocs avec une flèche verte (saut pris) et une rouge (saut non pris).
 -->
 
@@ -854,9 +1074,9 @@ Dans IDA, la vue graphe dessine ces blocs avec une flèche verte (saut pris) et 
 <div>
 
 ```c
-int i = 0;
-while (i < 10)
-    i++;
+int i = 10;
+while (i > 0)
+    i--;
 ```
 
 Une boucle = un saut **vers l'arrière**.
@@ -869,24 +1089,25 @@ Une boucle = un saut **vers l'arrière**.
 <div class="log">
 
 ```nasm
-  mov  dword ptr [ebp-4], 0
+  mov  dword ptr [ebp-4], 10
   jmp  test
 corps:
-  add  dword ptr [ebp-4], 1
+  sub  dword ptr [ebp-4], 1
 test:
-  cmp  dword ptr [ebp-4], 9
-  jle  corps
+  cmp  dword ptr [ebp-4], 0
+  jg   corps
 ```
 
 </div>
 </div>
 
-<div class="question">Pourquoi <code>9</code> alors que le C dit <code>10</code> ?</div>
+<div class="question">Et avec un <code>for</code>, que changerait le listing ?</div>
 
 <!--
 Sortie réelle de gcc -m32 -O0.
-Réponse : i < 10 et i <= 9 sont équivalents pour un entier ; le compilateur a choisi la seconde forme. Ne pas chercher une traduction mot à mot : on retrouve un C équivalent, pas forcément le C d'origine.
-Un for donne exactement la même forme : for (i = 0; i < 10; i++) et ce while sont indiscernables une fois compilés.
+Réponse : rien. for (i = 10; i > 0; i--) et ce while donnent la même forme, indiscernables une fois compilés. On retrouve un C équivalent, pas forcément le C d'origine.
+À comparer avec le if : ici la condition n'est PAS inversée (« > » donne jg), car le saut sert à rester dans la boucle, pas à sauter par-dessus un bloc.
+Exemple volontairement différent de celui du TP1, qui compte de 0 à 9 (et où le compilateur écrit <= 9 au lieu de < 10 : à garder pour la correction).
 Reconnaître une boucle : chercher le saut qui remonte (adresse de destination plus petite que celle du saut).
 Le switch : soit une suite de cmp / je, soit une table de sauts (jmp dword ptr [table+eax*4]).
 -->
@@ -971,14 +1192,15 @@ pop ne « supprime » rien : la valeur reste en mémoire sous ESP jusqu'à être
 <div>
 
 ```c
-r = add(2, 3);
+r = volume(2, 3, 4);
 ```
 
 ```nasm
+push 4             ; 3e argument
 push 3             ; 2e argument
 push 2             ; 1er argument
-call add
-add  esp, 8        ; nettoyage
+call volume
+add  esp, 12       ; nettoyage
 mov  [ebp-4], eax  ; r = retour
 ```
 
@@ -988,7 +1210,7 @@ mov  [ebp-4], eax  ; r = retour
 Arguments empilés **de droite à gauche** · valeur de retour dans **`eax`**
 
 <!--
-C'est la convention cdecl, celle du C par défaut en 32 bits : arguments sur la pile, de droite à gauche, et c'est l'appelant qui nettoie (add esp, 8).
+C'est la convention cdecl, celle du C par défaut en 32 bits : arguments sur la pile, de droite à gauche, et c'est l'appelant qui nettoie (3 arguments de 4 octets : add esp, 12).
 Compter les arguments d'une fonction inconnue : compter les push avant le call, ou diviser par 4 le add esp qui suit.
 L'adresse de retour est une donnée comme une autre, posée sur la pile à côté des variables locales : l'écraser, c'est choisir où le programme continuera. Ce sera le sujet des modules d'exploitation.
 -->
@@ -1233,6 +1455,8 @@ Conseil de travail : papier et crayon, une colonne par registre, une case par va
 
 ---
 
+<!-- formateur -->
+
 ## Antisèche C ↔ assembleur
 
 | En C | En assembleur |
@@ -1248,7 +1472,7 @@ Conseil de travail : papier et crayon, une colonne par registre, une case par va
 | variable locale, argument | `[ebp-4]`, `[ebp+8]` |
 
 <!--
-La même table est en annexe du TP1 : inutile de la recopier.
+Diapo retirée de la version étudiant : elle répond à plusieurs questions du TP1. À projeter en conclusion de la correction plutôt qu'avant le TP. Les étudiants reçoivent la table complète avec le TP2 (tp-02-lire-une-fonction.memo).
 -->
 
 ---

@@ -1,7 +1,7 @@
 ---
 title: "TP 2 — Lire une fonction"
 sous-titre: "Travaux pratiques"
-version: "2.0"
+version: "1.0"
 numerotation: false
 docx: true          # version Word à remplir et à rendre, en plus du PDF
 ---
@@ -13,7 +13,7 @@ docx: true          # version Word à remplir et à rendre, en plus du PDF
 :::
 
 ::: prerequis
-TP 1 terminé, son mémo « C ↔ assembleur » sous les yeux. Pour l'exercice 4 : un accès à Compiler Explorer (`https://godbolt.org`) ou une machine Linux avec `gcc`.
+TP 1 terminé, et le mémo « C ↔ assembleur » fourni avec ce TP sous les yeux. Pour l'exercice 4 : un accès à Compiler Explorer (`https://godbolt.org`) ou une machine Linux avec `gcc`.
 :::
 
 # Contexte

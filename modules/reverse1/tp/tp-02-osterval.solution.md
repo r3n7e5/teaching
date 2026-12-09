@@ -1,6 +1,7 @@
 ---
 title: "TP 2 — Osterval"
 sous-titre: "Corrigé"
+version: "1.0"
 numerotation: false
 ---
 
@@ -91,4 +92,9 @@ La ligne de commande complète de l'année est dans `reponses-osterval.md`.
 - **Lecture de la plateforme** : les paliers 1 et 2 tombent vite ; l'écart entre le palier 2 et le palier 3 mesure la déduction. C'est là que se voit qui a compris. Le palier 4 suit en général de près.
 - **IA** : autorisée pour le code. Une IA à qui l'on donne le pseudo-code décompilé peut aussi trouver les contraintes : les horodatages des paliers et deux questions à l'oral suffisent à savoir qui a suivi le chemin.
 - **Origine** : les mécanismes viennent de l'ancien `KEYGENME` (`_old/KEYGENME/main.c`). Différences : la forme du compte est imposée et la valeur magique passe de deux à trois octets, pour qu'un seul compte convienne ; la somme de contrôle a son propre octet dans la licence au lieu de contraindre le dernier octet du SHA-1 ; chaque contrainte affiche son empreinte ; toutes les constantes viennent du fichier de configuration.
-- **Document non versionné** : il n'a pas encore été distribué. Lui donner `version: "1.0"` et un historique à la première distribution.
+
+# Historique des versions
+
+| Version | Date | Modifications |
+|---|---|---|
+| 1.0 | Décembre 2026 | Première version. Refonte de l'ancien `KEYGENME` (`_old/KEYGENME/`) : contraintes à découvrir par paliers, solution unique, constantes produites par le générateur du CTF. |

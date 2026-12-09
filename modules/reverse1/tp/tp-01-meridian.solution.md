@@ -1,6 +1,7 @@
 ---
 title: "TP 1 — Meridian"
 sous-titre: "Corrigé"
+version: "1.0"
 numerotation: false
 ---
 
@@ -103,4 +104,9 @@ C'est une marche nettement plus haute que les autres verrous : c'est ici que la 
 - **Avant la séance** : lancer le générateur, distribuer le contenu de `binaires/` et lui seul, importer `ctfd.csv` dans la plateforme. Le générateur vérifie lui-même les binaires.
 - **Antivirus** : un exécutable non signé qui fait du `xor` peut être signalé. Le prévoir dans la machine virtuelle.
 - **Mécanismes** repris de l'ancien `EZ` (`_old/EZ.cpp`). Différences : la comparaison du verrou 4 porte sur toute la table ; chaque verrou affiche son drapeau ; l'univers et toutes les réponses viennent du fichier de configuration de l'année.
-- **Document non versionné** : il n'a pas encore été distribué sous cette forme. Lui donner `version: "1.0"` et un historique à la première distribution.
+
+# Historique des versions
+
+| Version | Date | Modifications |
+|---|---|---|
+| 1.0 | Décembre 2026 | Première version. Refonte de l'ancien `EZ` (`_old/EZ.cpp`) : univers original, une empreinte par étape, réponses produites par le générateur du CTF. |

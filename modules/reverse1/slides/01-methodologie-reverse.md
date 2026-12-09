@@ -3,6 +3,7 @@ marp: true
 theme: eliden
 paginate: true
 title: "Rétro-ingénierie : méthode, format PE et IDA"
+version: "1.0"
 lang: fr-FR
 ---
 
@@ -152,7 +153,7 @@ Frame : la portion de pile d'un appel (arguments, adresse de retour, ancien ebp,
 Prologue : push ebp / mov ebp, esp (ouvre la frame). Épilogue : mov esp, ebp / pop ebp / ret (la referme).
 ABI : Application Binary Interface. En 32 bits : cdecl (l'appelant nettoie), stdcall (l'appelé nettoie, ret N, API Windows), fastcall (ecx, edx puis la pile). Retour dans eax. En 64 bits : rcx, rdx, r8, r9 sous Windows ; rdi, rsi, rdx, rcx, r8, r9 sous Linux.
 Registres : eax, ebx, ecx, edx, esi, edi, ebp, esp. EFLAGS : les drapeaux (ZF, SF, CF, OF) positionnés par les calculs et lus par les sauts conditionnels.
-Si la salle sèche : reprendre le mémo du TP1 d'assembleur avant d'aller plus loin.
+Si la salle sèche : reprendre le mémo « C ↔ assembleur » (fourni avec le TP2 d'assembleur) avant d'aller plus loin.
 -->
 
 ---
@@ -663,7 +664,7 @@ Ne pas donner tout de suite le C de cette fonction : c'est la première question
 
 **Ce qu'on voit**
 
-- le code, avec l'instruction en cours (`eip`)
+- le code, avec la **prochaine instruction** à exécuter (`eip`)
 - les **registres**, mis à jour à chaque pas
 - la **pile**, adresses basses en haut
 - la mémoire, à l'adresse de son choix
@@ -688,6 +689,7 @@ Point d'arrêt sur un `call`, puis un coup d'œil à la pile : les arguments de 
 </div>
 
 <!--
+La ligne surlignée par le débogueur n'est PAS encore exécutée : eip contient l'adresse de la prochaine instruction (même définition que dans le cours d'assembleur). Conséquence pratique : arrêté sur un call, la fonction n'a pas encore été appelée ; pour lire la valeur de retour dans eax, il faut d'abord avancer d'un pas (F8).
 Démonstration : point d'arrêt sur le call printf du Hello World, lecture de l'argument sur la pile, puis F8 pour passer l'appel.
 Modifier un drapeau (ZF) juste avant un saut conditionnel permet de forcer une branche : pratique pour tester une hypothèse, mais ce n'est pas une solution de TP.
 Alternative à connaître : x64dbg, débogueur libre pour Windows, souvent utilisé à côté d'IDA.

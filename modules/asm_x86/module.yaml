@@ -5,3 +5,8 @@ client-logo: "logo/Logo_ESIEA_2020.png"   # chemin depuis la racine du dépôt
 client-logo-sans-cadre: true               # le logo ESIEA est déjà un aplat bleu
 annee: "2026-2027"
 lang: fr-FR
+commun: false                              # pas de VM dans ce module : archive.py n'ajoute pas modules/commun/ (mémo VirtualBox)
+# Droits d'auteur : mention sur la première page des documents et dernière diapo des slides
+droits-titulaire: "ELIDEN — Renan DARCEL"
+droits-court: "ELIDEN"                     # pied de page : « © ELIDEN »
+droits-mention: "Document remis aux étudiants de l'ESIEA pour leur usage personnel dans le cadre du module Assembleur x86. Toute reproduction, diffusion ou mise en ligne, même partielle, sans autorisation écrite est interdite (art. L.122-4 du Code de la propriété intellectuelle)."

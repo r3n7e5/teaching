@@ -42,6 +42,7 @@ Conventions :
 - Noms de fichiers en minuscules, sans espaces ni accents, numérotés sur deux chiffres (`01-`, `02-`…) pour garder l'ordre.
 - Les corrigés sont dans des fichiers séparés suffixés `.solution.md` — jamais dans le sujet — pour pouvoir distribuer le sujet seul.
 - Correction **étudiant** (facultative) : `.correction.md`, l'essentiel et la démarche, **sans** les réponses propres à l'image (comptes, fichiers, adresses, dates de l'enquête), car le matériel circule d'une promotion à l'autre. Distribuée avec `archive.py --corrections`.
+- Fiche mémo remise **avec** un TP (facultative) : `tp-NN-sujet.memo.md`, jointe à ce TP par `archive.py`. À rattacher au TP suivant si elle contient des réponses du précédent.
 - Images dans `assets/` du module, référencées en chemin relatif (`../assets/xxx.png`).
 - Fichiers **fournis aux étudiants** avec un TP (configuration à reprendre, journaux…) : `assets/tp-NN/` ; `archive.py` les embarque dans `tp/fichiers/tp-NN/`. Jamais de solution dans ce dossier.
 - Une séance = idéalement un fichier slides + un support + un TP portant le même numéro.
@@ -137,12 +138,13 @@ sous-titre: "Travaux pratiques"     # badge : Travaux pratiques / Support de cou
 
 **Droits d'auteur** : `module.yaml` (ou l'en-tête d'un document de `commun/`) définit `droits-titulaire`, `droits-court` et `droits-mention`. `build.py` place la mention complète sous le bandeau et `© <droits-court>` dans le pied de page ; `slides.py` ajoute `©` au pied des diapos et une dernière diapo « Avez-vous des questions ? » (classe `fin`), avec la mention de droits en petit en bas. Après une modification de ces champs, régénérer avec `archive.py --reconstruire` (les PDF ne sont pas vus comme périmés).
 
-**Version Word à remplir** (`--docx`, ou `docx: true` dans l'en-tête pour l'obtenir à chaque rendu) : pour les TP que les étudiants complètent à l'écran et rendent. `docx.lua` traduit les blocs en styles du modèle `reference.docx` : `{.reponse lignes=N}` devient un cadre où taper, les encadrés gardent fond et filet, tous les tableaux sont bordés ; une ligne « Nom et prénom » est ajoutée en tête des TP, TD et évaluations (`docx-nom: false` pour l'éviter). `build.py` pose le logo en en-tête et le pied de page (python-docx requis). Le modèle est **généré** par `python scripts/_build/reference-docx.py` : modifier ce script, pas le `.docx`. Polices Calibri et Consolas, et non celles de la charte : le fichier est ouvert sur le poste de l'étudiant. `archive.py` joint le `.docx` au PDF des sujets qui portent `docx: true`. Le Markdown reste la seule source : ne jamais éditer un `.docx` généré.
+**Version Word à remplir** (`--docx`, ou `docx: true` dans l'en-tête pour l'obtenir à chaque rendu) : pour les TP que les étudiants complètent à l'écran et rendent. `docx.lua` traduit les blocs en styles du modèle `reference.docx` : `{.reponse lignes=N}` devient un cadre où taper, les encadrés gardent fond et filet, tous les tableaux sont bordés ; une ligne « Nom et prénom » est ajoutée en tête des TP, TD et évaluations (`docx-nom: false` pour l'éviter). `build.py` pose le logo en en-tête et le pied de page (python-docx requis). Le modèle est **généré** par `python scripts/_build/reference-docx.py` : modifier ce script, pas le `.docx`. Polices Calibri et Consolas, et non celles de la charte : le fichier est ouvert sur le poste de l'étudiant. Pour un sujet qui porte `docx: true`, l'archive étudiant contient le `.docx` **sans** le PDF (doublon) ; l'archive formateur a les deux. Le Markdown reste la seule source : ne jamais éditer un `.docx` généré.
 
 **Charte** (`style.css`) : bleu nuit `#0c3542`, ambre `#f2a93b`, blanc cassé `#f3f5f2` (couleurs du logo) ; Jost (titres), Inter (texte), JetBrains Mono (code). Logos de rendu détourés dans `scripts/_build/eliden-*.png`, générés depuis `logo/` (ne pas retoucher les originaux).
 
 Versions des documents distribués :
 - Un document déjà distribué porte `version: "X.Y"` dans son en-tête (affiché dans le bandeau et le pied de page), dans le sujet comme dans le corrigé.
+- Même champ `version` dans l'en-tête d'un deck de slides : `slides.py` l'ajoute au pied des diapos.
 - La section `# Historique des versions` (version, date, modifications) est **uniquement dans le corrigé formateur**, jamais dans le sujet.
 - Correction en cours d'année : `Y + 1` (1.0 → 1.1). Nouvelle année avec des changements : `X + 1` (1.x → 2.0). Le corrigé suit la version du sujet.
 - Toute modification d'un document versionné met à jour la version des deux fichiers et ajoute une ligne à l'historique du corrigé. Une version pas encore distribuée peut être complétée sans changer de numéro.
@@ -161,6 +163,8 @@ Rédaction des TP/TD :
 python scripts/_build/archive.py linux1 --slides 01 --tp 1            # étudiant : slides « étudiant », sujets, cadre, documents commun/
 python scripts/_build/archive.py linux1 --tp 1 2 bonus --formateur    # + slides complètes (PDF, HTML) et corrigés
 ```
+
+Les documents de `modules/commun/` sont ajoutés à chaque archive ; `commun: false` dans le `module.yaml` l'évite pour un module qui n'en a pas besoin.
 
 L'archive étudiant refuse tout corrigé et toute version formateur des slides ; toute archive est refusée s'il reste un encadré `::: a-completer` dans un document sélectionné. Sortie : `dist/archives/<module>-<etudiant|formateur>-<date>.zip`.
 

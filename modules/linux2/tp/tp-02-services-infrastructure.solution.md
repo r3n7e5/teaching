@@ -10,11 +10,11 @@ Document formateur : ne pas distribuer. Les **kits de rattrapage** se donnent au
 
 # Préparation
 
-Aucune VM à préparer : `proxy` est un clone de l'instantané `installation-propre` de `app` (TP1, phase 1), et les étudiants installent Mailpit eux-mêmes (phase 3).
+Aucune VM à préparer : `proxy` est un clone de l'instantané `installation-propre` de `app` (TP1, phase 1), et les étudiants installent Mailpit eux-mêmes (phase 4).
 
-**Fichier fourni** : `assets/tp-02/mail-suspect.eml`, distribué avec le sujet (`archive.py` l'embarque dans `tp/fichiers/tp-02/`). Tous les noms et adresses sont réservés à la documentation (`.example`, RFC 2606 ; `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`, RFC 5737).
+**Fichier fourni** : `assets/tp-02/mail-suspect.eml`, distribué avec le sujet (`archive.py` l'embarque dans `tp/fichiers/tp-02/`). Le mail est **construit pour l'exercice** (ce n'est pas un vrai phishing) : les en-têtes sont plausibles mais écrits à la main. Tous les noms et adresses sont réservés à la documentation (`.example`, RFC 2606 ; `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`, RFC 5737).
 
-**Réseau de la salle** : `dig +trace` (2.1) et les requêtes vers des domaines réels (3.5) passent par le DNS de la carte NAT (`10.0.2.3`), qui relaie celui du poste : elles fonctionnent même si la salle bloque le port 53 vers l'extérieur, **sauf** `dig +trace`, qui interroge directement les serveurs racine. S'il échoue, le montrer au vidéoprojecteur.
+**Réseau de la salle** : `dig +trace` (3.1) et les requêtes vers des domaines réels (4.5) passent par le DNS de la carte NAT (`10.0.2.3`), qui relaie celui du poste : elles fonctionnent même si la salle bloque le port 53 vers l'extérieur, **sauf** `dig +trace`, qui interroge directement les serveurs racine. S'il échoue, le montrer au vidéoprojecteur.
 
 # Phase 1 — Le frontal
 
@@ -95,7 +95,7 @@ server {
     ssl_protocols       TLSv1.2 TLSv1.3;
 
     location / {
-        proxy_pass https://app.valtorine.internal;     # 192.168.56.50 avant la phase 2
+        proxy_pass https://app.valtorine.internal;     # 192.168.56.50 avant la phase 3
         proxy_ssl_verify on;
         proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
         proxy_ssl_server_name on;
@@ -114,10 +114,34 @@ Un seul bloc `server` suffit pour les deux noms ; deux blocs séparés sont tout
 ```apache
 # app : /etc/apache2/conf-available/remoteip.conf — a2enmod remoteip ; a2enconf remoteip
 RemoteIPHeader X-Forwarded-For
-RemoteIPTrustedProxy 192.168.56.40
+RemoteIPInternalProxy 192.168.56.40
 ```
 
 Le format `combined` d'Ubuntu journalise `%h` : avec `mod_remoteip`, `%h` prend l'adresse du client (À VÉRIFIER sur l'image ; sinon remplacer `%h` par `%a` dans un `LogFormat`).
+
+## Réponses attendues
+
+- **Apports du reverse proxy** : un seul point exposé, à durcir et à surveiller ; terminaison TLS et certificats centralisés ; filtrage, limitation de débit, pare-feu applicatif (WAF) en amont de l'application ; journalisation unifiée ; répartition de charge et bascule ; masquage de l'architecture interne ; cache ; maintenance d'`app` sans changer d'adresse publique.
+- **CSR** : la clé privée ne circule jamais (ni copie, ni `scp`, ni sauvegarde accidentelle) ; la CA ne voit que la clé publique, et la clé de la CA ne voit jamais la machine du serveur. C'est le modèle de toutes les CA publiques.
+- **Sans `Host`** : nginx envoie par défaut le nom de l'amont (`app.valtorine.internal` ou l'adresse IP) ; Apache sert alors le premier virtual host, ou le site par défaut qui refuse (403), et WordPress, qui vérifie son nom, redirige en boucle.
+- **HTTP vers `app`** : le trafic interne passe en clair (mots de passe de l'intranet, cookies de session) ; n'importe quelle machine du réseau interne peut le lire, et `app` ne peut plus vérifier qui lui parle. On l'accepte quand le proxy et l'application sont sur la même machine ou sur un lien dédié (même hôte, réseau de conteneurs), ou pour des raisons de performance. Ici, garder HTTPS évite aussi à WordPress de croire qu'il est en HTTP (boucles de redirection).
+- **Adresse dans les journaux** : `192.168.56.40` pour tout le monde. fail2ban bannirait le proxy (donc tous les utilisateurs), et une enquête ne pourrait identifier personne.
+- **`RemoteIPInternalProxy` plutôt que `RemoteIPTrustedProxy`** : `RemoteIPTrustedProxy` est prévu pour des proxys externes (CDN) et **refuse les adresses privées** (`10/8`, `172.16/12`, `192.168/16`, `169.254/16`, `127/8`) comme adresse du client. Or le poste est en `192.168.56.1` : avec lui, Apache garderait l'adresse de `proxy`. `RemoteIPInternalProxy` accepte les adresses privées transmises par un proxy interne.
+- **Limiter la confiance à `proxy`** : `X-Forwarded-For` est un en-tête comme un autre, que n'importe quel client peut écrire. Sans restriction, un attaquant choisit l'adresse qui apparaîtra dans les journaux, contourne une liste blanche (`Require ip`) ou fait bannir quelqu'un d'autre. On ne le croit que s'il vient du proxy.
+
+## Pièges fréquents
+
+- `proxy_ssl_verify on` sans `proxy_ssl_name` : nginx attend le nom de l'amont (`192.168.56.50`), absent du certificat d'`app` (« upstream SSL certificate does not match »).
+- Fichier `hosts` du poste non modifié : on teste encore `app` en direct, et tout semble marcher jusqu'au nftables.
+- Le bloc `default_server` sur 443 sans certificat : nginx refuse de démarrer, d'où `ssl_reject_handshake on` (nginx ≥ 1.19.4).
+
+## Kit de rattrapage
+
+Le site nginx et `remoteip.conf` ci-dessus.
+
+# Phase 2 — Durcir le frontal
+
+## Corrigé
 
 ```bash
 # app : /etc/nftables.conf
@@ -134,38 +158,136 @@ table inet filtre {
         meta l4proto { icmp, ipv6-icmp } accept
         ip saddr 192.168.56.0/24 tcp dport 22 accept
         ip saddr 192.168.56.40 tcp dport { 80, 443 } accept
-        ip saddr 192.168.56.0/24 meta l4proto { tcp, udp } th dport 53 accept   # phase 2
-        log prefix "nft-refus: " limit rate 5/minute drop
+        ip saddr 192.168.56.0/24 meta l4proto { tcp, udp } th dport 53 accept   # phase 3
+        limit rate 5/minute log prefix "nft-refus: "     # le reste est jeté par la politique
     }
 }
 ```
 
 La carte NAT (`enp0s3`) n'a besoin de rien en entrée : les réponses aux connexions sortantes passent par `established`.
 
+```nginx
+# proxy : /etc/nginx/conf.d/limites.conf
+limit_req_zone $binary_remote_addr zone=connexion:10m rate=10r/m;
+```
+
+```nginx
+# proxy : dans le bloc server de l'intranet (ou du server commun aux deux noms)
+location = /wp-login.php {
+    limit_req zone=connexion burst=5 nodelay;
+    limit_req_status 429;
+    proxy_pass https://app.valtorine.internal;      # mêmes directives que location /
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+    proxy_ssl_server_name on;
+    proxy_ssl_name $host;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+Les directives `proxy_*` ne se partagent pas entre `location` : les répéter, ou les mettre dans un fichier inclus (`include snippets/vers-app.conf;`), ce qui est plus propre.
+
+```ini
+# proxy : /etc/fail2ban/filter.d/nginx-wp-login.conf
+[Definition]
+failregex = ^<HOST> \S+ \S+ \[[^]]*\] "POST /wp-login\.php[^"]*" (200|429)
+ignoreregex =
+```
+
+```ini
+# proxy : /etc/fail2ban/filter.d/nginx-scan.conf
+[Definition]
+failregex = ^<HOST> \S+ \S+ \[[^]]*\] "[A-Z]+ [^"]*(/\.env|/\.git/|wp-config\.php[^" ]+|phpmyadmin|/\.aws/|/server-status)[^"]*"
+ignoreregex =
+```
+
+```ini
+# proxy : /etc/fail2ban/jail.d/valtorine.conf
+[DEFAULT]
+banaction = nftables-multiport
+banaction_allports = nftables-allports
+
+[nginx-wp-login]
+enabled  = true
+port     = http,https
+logpath  = /var/log/nginx/access.log
+maxretry = 5
+findtime = 10m
+bantime  = 1h
+
+[nginx-scan]
+enabled  = true
+port     = http,https
+logpath  = /var/log/nginx/access.log
+maxretry = 1
+findtime = 10m
+bantime  = 1h
+
+[nginx-404]
+enabled  = true
+port     = http,https
+filter   = nginx-404
+logpath  = /var/log/nginx/access.log
+maxretry = 30
+findtime = 1m
+bantime  = 1h
+```
+
+```ini
+# proxy : /etc/fail2ban/filter.d/nginx-404.conf — variante « par volume »
+[Definition]
+failregex = ^<HOST> \S+ \S+ \[[^]]*\] "[A-Z]+ [^"]*" 404
+ignoreregex = \.(ico|png|jpg|css|js)
+```
+
+```bash
+sudo apt install fail2ban
+sudo fail2ban-regex /var/log/nginx/access.log /etc/fail2ban/filter.d/nginx-wp-login.conf
+sudo systemctl restart fail2ban
+sudo fail2ban-client status nginx-wp-login
+sudo fail2ban-client set nginx-wp-login unbanip 192.168.56.50
+```
+
+Une seule des deux formes de détection de scan (chemins sensibles, ou volume de 404) est demandée ; les deux ensemble sont la bonne réponse.
+
+À VÉRIFIER sur l'image 26.04 :
+- fail2ban lit bien `/var/log/nginx/access.log` (backend `auto` ; sous Ubuntu, `jail.d/defaults-debian.conf` peut imposer `backend = systemd` pour `sshd` seulement) ;
+- noms des actions `nftables-multiport` / `nftables-allports` dans la version installée ;
+- `nmap --script http-enum` passe bien en TLS sur le port 443 sans `-sV` (sinon ajouter `-sV`), et l'option `http.host` envoie le bon nom (sinon nginx répond 444 et rien n'apparaît dans le journal de l'intranet) ;
+- WordPress répond 200 à une connexion ratée sans cookie de test (« Cookies are blocked »), ce qui compte quand même comme un échec pour le filtre.
+
 ## Réponses attendues
 
-- **Apports du reverse proxy** : un seul point exposé, à durcir et à surveiller ; terminaison TLS et certificats centralisés ; filtrage, limitation de débit, pare-feu applicatif (WAF) en amont de l'application ; journalisation unifiée ; répartition de charge et bascule ; masquage de l'architecture interne ; cache ; maintenance d'`app` sans changer d'adresse publique.
-- **CSR** : la clé privée ne circule jamais (ni copie, ni `scp`, ni sauvegarde accidentelle) ; la CA ne voit que la clé publique, et la clé de la CA ne voit jamais la machine du serveur. C'est le modèle de toutes les CA publiques.
-- **Sans `Host`** : nginx envoie par défaut le nom de l'amont (`app.valtorine.internal` ou l'adresse IP) ; Apache sert alors le premier virtual host, ou le site par défaut qui refuse (403), et WordPress, qui vérifie son nom, redirige en boucle.
-- **HTTP vers `app`** : le trafic interne passe en clair (mots de passe de l'intranet, cookies de session) ; n'importe quelle machine du réseau interne peut le lire, et `app` ne peut plus vérifier qui lui parle. On l'accepte quand le proxy et l'application sont sur la même machine ou sur un lien dédié (même hôte, réseau de conteneurs), ou pour des raisons de performance. Ici, garder HTTPS évite aussi à WordPress de croire qu'il est en HTTP (boucles de redirection).
-- **Adresse dans les journaux** : `192.168.56.40` pour tout le monde. fail2ban bannirait le proxy (donc tous les utilisateurs), et une enquête ne pourrait identifier personne.
-- **`RemoteIPTrustedProxy`** : `X-Forwarded-For` est un en-tête comme un autre, que n'importe quel client peut écrire. Sans restriction, un attaquant choisit l'adresse qui apparaîtra dans les journaux, contourne une liste blanche (`Require ip`) ou fait bannir quelqu'un d'autre. On ne le croit que s'il vient du proxy.
+- **Test depuis `app` ou `proxy`** : sur `app`, un paquet vers sa propre adresse passe par l'interface de boucle locale `lo` (`iif lo accept`) ; depuis `proxy`, l'adresse source est justement celle autorisée. Seul le test depuis le poste prouve le filtrage. Si l'accès direct passe quand même depuis le poste : règles non chargées (`nft list ruleset`, `systemctl status nftables`), ou règle trop large (`tcp dport { 22, 80, 443 }` ouvert à tout `192.168.56.0/24`).
 - **Apache arrêté** : **502 Bad Gateway** (504 si `app` ne répond pas du tout, par exemple derrière un pare-feu qui jette les paquets).
 - **phpMyAdmin et SFTP** : toujours fonctionnels. Le tunnel passe par SSH (port 22 autorisé depuis le réseau host-only) et aboutit sur la boucle locale (`iif lo accept`). SFTP, c'est SSH.
+- **WordPress et les échecs** : le cœur de WordPress **ne bloque rien** et ne compte pas les échecs : on peut essayer des mots de passe indéfiniment. Il faut une extension (Limit Login Attempts Reloaded, Wordfence…) ou une protection en amont, comme ici.
+- **200 puis 429** : `burst=5 nodelay` laisse passer une rafale de 5 requêtes en plus de celle autorisée, puis le débit est de 10 par minute (une toutes les 6 s) : environ 6 réponses 200, puis des 429. Après une minute d'attente, la réserve s'est reconstituée.
+- **Une seule IP pour toute l'entreprise** : une limite trop basse bloquerait les salariés légitimes qui se connectent en même temps. On mesure le trafic normal dans les journaux, on fixe la limite au-dessus, et on peut exclure les adresses de confiance (`geo` / `map` dans nginx). Le compromis est le même pour fail2ban (`ignoreip`).
+- **Codes de WordPress** : mot de passe faux, **200** (la page de connexion est réaffichée avec un message d'erreur) ; mot de passe juste, **302** (redirection vers le tableau de bord). WordPress n'utilise pas l'authentification HTTP (401) : il gère sa connexion lui-même, dans un formulaire. D'où un filtre sur « POST `/wp-login.php` → 200 », et pas sur le code d'erreur.
+- **limit_req et fail2ban** : nginx **ralentit**, requête par requête, sans mémoire au-delà de la zone, et répond lui-même (429) **avant WordPress**. fail2ban **lit les journaux** après coup, compte les échecs, puis **coupe toute connexion** de l'adresse au niveau du pare-feu, pour tous les services. Les deux se complètent.
+- **Bloquer au frontal** : l'attaque n'atteint ni PHP ni la base (pas de charge sur `app`), la protection vaut pour toutes les applications publiées, et elle ne dépend pas d'une extension à maintenir. **Limite** : fail2ban bannit par adresse ; un *botnet* qui essaie un mot de passe par adresse passe sous le seuil. Parades : mots de passe forts et double authentification, listes d'adresses partagées (CrowdSec), détection sur le **compte visé** plutôt que sur l'adresse.
+- **Scan** : `http-enum` envoie plusieurs centaines de requêtes en quelques secondes, presque toutes en **404**. Ce qui le trahit : le volume, les chemins demandés (`/admin/`, `/backup/`, `/phpmyadmin/`…) et l'en-tête `User-Agent` (`Nmap Scripting Engine`), facile à changer pour un attaquant : on ne s'y fie pas seul.
+- **Faux positif** : une page qui référence beaucoup d'images absentes (thème cassé, migration) fait accumuler des 404 à un salarié ; un développeur qui teste `/phpmyadmin` par habitude. On réduit : ne pas compter les ressources statiques (`ignoreregex`), seuil adapté, `ignoreip` pour le réseau interne d'administration, bannissement court au premier niveau.
 
 ## Pièges fréquents
 
-- `proxy_ssl_verify on` sans `proxy_ssl_name` : nginx attend le nom de l'amont (`192.168.56.50`), absent du certificat d'`app` (« upstream SSL certificate does not match »).
-- Fichier `hosts` du poste non modifié : on teste encore `app` en direct, et tout semble marcher jusqu'au nftables.
-- `flush ruleset` en tête de `nftables.conf` : sans effet visible ici, mais efface les règles de Docker en phase 4.
+- Tester fail2ban depuis le poste : l'étudiant se bannit lui-même et perd l'accès web à `proxy` (et SSH aussi si la prison utilise l'action `allports`). Récupération par la console de VirtualBox : `fail2ban-client unban --all`.
+- `limit_req_zone` placée dans un bloc `server` : nginx refuse (« directive is not allowed here »).
+- `location = /wp-login.php` sans `proxy_pass` : nginx cherche le fichier sur `proxy`, 404.
+- Filtre écrit pour le format de journal d'Apache, ou sur la mauvaise colonne : `fail2ban-regex` répond « 0 matched ». fail2ban **retire la date** de la ligne avant d'appliquer le filtre : il ne reste que `[]`, d'où `\[[^]]*\]` (avec `+`, rien ne correspond). Toujours le tester avant d'activer la prison.
+- Bannissement de `app` oublié : en phase 4, `app` ne peut plus envoyer ses mails à `proxy`.
+- `flush ruleset` en tête de `nftables.conf` : sans effet visible ici, mais efface les règles de Docker en phase 5.
 - `policy drop` appliqué avant la règle SSH, depuis une session SSH : la session coupe dès qu'une nouvelle connexion est nécessaire. Tester avec `nft -c -f`, garder la console VirtualBox ouverte.
-- Le bloc `default_server` sur 443 sans certificat : nginx refuse de démarrer, d'où `ssl_reject_handshake on` (nginx ≥ 1.19.4).
 
 ## Kit de rattrapage
 
-Le site nginx, `remoteip.conf` et `nftables.conf` ci-dessus.
+`nftables.conf`, `limites.conf`, le `location` de `wp-login.php`, les deux filtres et `valtorine.conf` ci-dessus.
 
-# Phase 2 — Le DNS interne
+# Phase 3 — Le DNS interne
 
 ## Corrigé
 
@@ -278,11 +400,11 @@ sudo rndc reload
 
 ## Kit de rattrapage
 
-Les quatre fichiers bind et l'extrait netplan ci-dessus (sans les lignes MX, SPF, DMARC, `mail`, ajoutées en phase 3).
+Les quatre fichiers bind et l'extrait netplan ci-dessus (sans les lignes MX, SPF, DMARC, `mail`, ajoutées en phase 4).
 
-# Phase 3 — Le mail
+# Phase 4 — Le mail
 
-## Corrigé de l'installation de Mailpit (3.1)
+## Corrigé de l'installation de Mailpit (4.1)
 
 Commandes et unité du sujet, puis :
 
@@ -354,7 +476,7 @@ sudo chmod +x /usr/local/sbin/sauvegarde-intranet.sh
 - **Arrivée dans Mailpit** : destinataire `admins@valtorine.internal` (réécriture par `virtual_alias_maps`) ; l'en-tête `Received` montre le passage par Postfix d'`app` (`from app.valtorine.internal … by proxy`).
 - **`loopback-only`, relais ouvert** : Postfix n'écoute que sur `127.0.0.1` : aucune machine du réseau ne peut lui confier un mail. Un **relais ouvert** accepte de transmettre les mails de n'importe qui vers n'importe qui : les spammeurs l'utilisent pour envoyer sous l'identité et avec la réputation du serveur, qui finit sur les listes noires, et l'entreprise ne peut plus envoyer de mail.
 - **Alertes utiles** : n'envoyer que ce qui demande une action (échec, seuil dépassé), à une adresse de groupe (`admins@`), pas à une personne (vacances, départ) ; le reste va dans les journaux ou un tableau de bord. `MailReport "on-change"` ou `"only-on-error"` plutôt que `"always"`.
-- **3.4** : les valeurs relevées changent avec le temps ; ne pas les fournir dans le corrigé, les vérifier en séance. Attendus : savoir distinguer `-all` (refus) et `~all` (échec « doux », le mail passe marqué) ; trouver `p=` dans le DMARC ; le domaine le mieux protégé est celui en `-all` et `p=reject`. DKIM : `dig +short TXT <s>._domainkey.<d>` renvoie `v=DKIM1; k=rsa; p=…`.
+- **4.5** : les valeurs relevées changent avec le temps ; ne pas les fournir dans le corrigé, les vérifier en séance. Attendus : savoir distinguer `-all` (refus) et `~all` (échec « doux », le mail passe marqué) ; trouver `p=` dans le DMARC ; le domaine le mieux protégé est celui en `-all` et `p=reject`. DKIM : `dig +short TXT <s>._domainkey.<d>` renvoie `v=DKIM1; k=rsa; p=…`.
 
 ## Analyse du mail suspect
 
@@ -376,7 +498,7 @@ sudo chmod +x /usr/local/sbin/sauvegarde-intranet.sh
 
 `main.cf`, `virtual`, les deux unités et les lignes de zone ci-dessus.
 
-# Phase 4 — Premiers conteneurs
+# Phase 5 — Premiers conteneurs
 
 ## Corrigé
 
@@ -394,7 +516,7 @@ sudo docker run -d --name livraisons --restart unless-stopped \
      -p 127.0.0.1:8082:80 valtorine/livraisons:1.0
 curl -s http://127.0.0.1:8082
 sudo docker rm -f essai
-sudo docker run -d --name essai -p 127.0.0.1:8080:80 httpd:2.4     # 4.3
+sudo docker run -d --name essai -p 127.0.0.1:8080:80 httpd:2.4     # 5.3
 ```
 
 À VÉRIFIER : version de PHP disponible en variante `apache` sur Docker Hub au moment du TP (`8.4-apache` existe) ; version de `docker.io` dans Ubuntu 26.04 et sa gestion du pare-feu (iptables-nft par défaut ; un *backend* nftables natif existe depuis Docker 29, en option).
@@ -410,7 +532,7 @@ sudo docker run -d --name essai -p 127.0.0.1:8080:80 httpd:2.4     # 4.3
 
 ## Pièges fréquents
 
-- `sudo usermod -aG docker alice` fait par réflexe, avant d'avoir lu 4.1.
+- `sudo usermod -aG docker alice` fait par réflexe, avant d'avoir lu 5.1.
 - Port `8081` déjà pris par phpMyAdmin : « address already in use ».
 - Après `systemctl restart nftables` avec `flush ruleset` : les conteneurs ne sortent plus sur Internet et les ports publiés ne répondent plus, jusqu'à `systemctl restart docker`.
 - `docker build` lancé sans chemin de contexte, ou `Dockerfile` mal nommé (`dockerfile.txt` sous un éditeur Windows).

@@ -283,50 +283,64 @@ def etapes_cpu():
                 e[cle] = val
         res.append(copy.deepcopy(e))
 
-    def instruction(adr, suiv, octets, asm, lire, dec2, decoder, executer, note='', **execution):
-        pas(1, f'Lire à {hx(adr)}', lire, courante=adr, ir=octets, eip=suiv, dec='', dec2='', ual='',
-            fleches={'bus'})
-        pas(2, f'Décoder {octets}', decoder, dec=asm, dec2=dec2, decodees={adr}, fleches={'dec'})
+    flux = ' '.join(o for _, octets, _ in PROGRAMME for o in octets.split())
+    debut = {}
+    rang = 0
+    for adr, octets, _ in PROGRAMME:
+        debut[adr] = rang
+        rang += len(octets.split())
+
+    def bloc(adr):
+        """Ce que le processeur lit d'un coup à partir de adr : il ne connaît pas encore la longueur."""
+        o = flux.split()[debut[adr]:debut[adr] + 6]
+        return ' '.join(o) + ' …'
+
+    def instruction(adr, suiv, octets, asm, dec2, decoder, executer, note='', **execution):
+        n = len(octets.split())
+        pas(1, f'Lire à {hx(adr)}',
+            f"eip vaut {hx(adr)} : le processeur lit un bloc d'octets à partir de cette adresse. Il ne sait pas "
+            f"encore où s'arrête l'instruction : il lit plus que nécessaire (16 octets d'un coup sur un vrai "
+            f"processeur, 6 ici).",
+            courante=adr, ir=bloc(adr), dec='', dec2='', ual='', fleches={'bus'})
+        pas(2, f'Décoder : {n} octet' + ('s' if n > 1 else ''), decoder + f" L'instruction fait donc {n} octets : "
+            f"eip avance de {n} et désigne déjà la suivante ({hx(suiv)}).",
+            dec=asm, dec2=dec2, ir=octets, eip=suiv, decodees={adr}, fleches={'dec'})
         pas(3, f'Exécuter {asm}', executer, note, **execution)
 
     instruction(
-        0x1000, 0x1005, 'B8 05 00 00 00', 'mov eax, 5',
-        "Le processeur envoie la valeur de eip (0x1000) sur le bus d'adresses ; la mémoire lui renvoie les "
-        "octets qui s'y trouvent. eip avance aussitôt de 5, la longueur de l'instruction : il désigne déjà "
-        "la suivante.",
-        'B8 : constante → eax',
-        "Le décodeur reconnaît l'octet B8 : « copier dans eax la constante de 32 bits qui suit ». Les quatre "
-        "octets suivants, 05 00 00 00, lus en little-endian, valent 5. Ces octets sont l'instruction mov eax, 5.",
+        0x1000, 0x1005, 'B8 05 00 00 00', 'mov eax, 5', 'B8 : + 4 octets de constante',
+        "Le premier octet, B8, annonce : « copier dans eax une constante de 32 bits ». La constante occupe les "
+        "4 octets suivants, 05 00 00 00, qui valent 5 en little-endian.",
         "La valeur 5 est copiée dans eax. Un mov ne touche pas aux drapeaux. Le cycle est terminé : le "
         "processeur recommence, à l'adresse contenue dans eip.",
-        "En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant avancer eip dès la lecture.",
+        "Point clé : la longueur d'une instruction x86 n'est écrite nulle part. Le processeur la découvre en "
+        "décodant, octet après octet : le premier octet (l'opcode) dit ce qui suit. Les octets lus en trop "
+        "(83 …) ne sont pas perdus : ils serviront à l'instruction suivante.",
         ual='copie de 5', eax='5', fleches={'ual', 'eax'})
     instruction(
-        0x1005, 0x1008, '83 C0 03', 'add eax, 3',
-        "Même mécanique : eip (0x1005) part sur le bus d'adresses, trois octets reviennent, et eip avance de 3. "
-        "Les instructions x86 n'ont pas toutes la même longueur.",
-        '83 C0 : eax += constante',
-        "83 C0 signifie « ajouter à eax la constante de 8 bits qui suit ». Cette constante est 03. Les octets "
-        "83 C0 03 sont l'instruction add eax, 3.",
+        0x1005, 0x1008, '83 C0 03', 'add eax, 3', '83 + C0 : + 1 octet de constante',
+        "83 annonce : « opération entre un registre et une constante de 8 bits », sans dire laquelle. Il faut "
+        "lire l'octet suivant, C0, pour savoir que c'est une addition sur eax. Reste la constante, sur 1 octet : 03.",
         "L'unité de calcul additionne 5 et 3. Le résultat, 8, remplace eax, et les drapeaux sont mis à jour : "
         "le résultat n'est pas nul, donc ZF vaut 0.",
+        "C0 est l'octet « ModR/M » : il précise l'opération (ici add) et l'opérande (ici eax). Pour d'autres "
+        "valeurs, il annonce encore des octets supplémentaires (un déplacement pour un accès mémoire). C'est "
+        "pour cela que la longueur ne se connaît qu'au fil du décodage.",
         ual='5 + 3 = 8', eax='8', zf='0', fleches={'ual', 'eax', 'zf'})
     instruction(
-        0x1008, 0x100B, '83 F8 08', 'cmp eax, 8',
-        "Lecture de trois octets à l'adresse 0x1008 ; eip avance à 0x100B.",
-        '83 F8 : eax − constante',
-        "83 F8 signifie « comparer eax à la constante de 8 bits qui suit », ici 08 : c'est cmp eax, 8.",
+        0x1008, 0x100B, '83 F8 08', 'cmp eax, 8', '83 + F8 : + 1 octet de constante',
+        "Encore 83 : même forme que l'instruction précédente. Cette fois, l'octet F8 indique une comparaison avec "
+        "eax. La constante, sur 1 octet, vaut 08.",
         "cmp est une soustraction dont on jette le résultat : eax ne change pas. Seuls les drapeaux comptent : "
         "8 − 8 = 0, le résultat est nul, donc ZF passe à 1. Les deux valeurs étaient égales.",
         ual='8 − 8 = 0', zf='1', fleches={'ual', 'zf'})
     instruction(
-        0x100B, 0x100D, '74 03', 'je 0x1010',
-        "Lecture de deux octets à l'adresse 0x100B ; eip avance à 0x100D, l'adresse de l'instruction suivante.",
-        '74 : sauter si ZF = 1',
-        "74 est le saut conditionnel je : « sauter si ZF vaut 1 ». L'octet 03 est la distance du saut, comptée "
-        "depuis l'instruction suivante : 0x100D + 3 = 0x1010.",
+        0x100B, 0x100D, '74 03', 'je 0x1010', '74 : + 1 octet de distance',
+        "74 annonce le saut conditionnel je (« sauter si ZF vaut 1 »), suivi de la distance du saut sur 1 octet : "
+        "03, comptée depuis l'instruction suivante, soit 0x100D + 3 = 0x1010.",
         "ZF vaut 1 : le saut est pris. Sauter, c'est simplement écrire dans eip, qui passe à 0x1010. Les "
-        "octets 31 C0 et 90 ne seront jamais lus : le processeur ne saura même pas que c'était xor eax, eax.",
+        "octets 31 C0 et 90 ont peut-être été lus dans le bloc, mais ne seront jamais décodés : le processeur "
+        "ne saura même pas que c'était xor eax, eax.",
         "Conclusion : un if, c'est un cmp qui positionne ZF et un saut qui choisit la valeur de eip. Si eax "
         "avait valu autre chose que 8, ZF serait resté à 0, eip à 0x100D, et xor eax, eax aurait été exécuté. "
         "Prendre le contrôle de eip, c'est prendre le contrôle du programme.",
@@ -381,7 +395,7 @@ def cpu_svg(e):
     o.append(fleche([(770, 170), (770, 96), (622, 96)], AMBRE_F if 'saut' in f else FILET))
     ch = e['change']
     boite(o, 420, 60, 200, 72, 'eip : prochaine instruction', hx(e['eip']), 'eip' in ch, 22)
-    boite(o, 420, 150, 200, 72, 'octets lus', e['ir'] or '—', 'ir' in ch, 17)
+    boite(o, 420, 150, 200, 72, 'octets lus', e['ir'] or '—', 'ir' in ch, 14 if '…' in e['ir'] else 17)
     boite(o, 420, 244, 200, 92, 'décodeur', e['dec'] or '—', 'dec' in ch, 18, e['dec2'])
     boite(o, 670, 170, 200, 166, 'unité de calcul', e['ual'] or '—', 'ual' in ch, 17)
     boite(o, 910, 164, 190, 72, 'eax', e['eax'], 'eax' in ch, 22)
@@ -425,8 +439,8 @@ FICHIER GÉNÉRÉ par outils/animations.py : modifier le script puis le relancer
 
 <!--
 Deck à projeter à la demande, en complément de 01-lire-assembleur-x86 : une diapo par étape, flèches du clavier pour avancer et reculer.
-Animation 1 (appel de fonction) : au chapitre 5 du cours, à la place des diapos « Un appel complet » et « Dans la fonction inc ». ⏱ 8 à 10 min.
-Animation 2 (cycle du processeur) : au chapitre 1, après « Des octets et des instructions ». ⏱ 5 à 7 min.
+Animation 1 (appel de fonction) : au chapitre 5 du cours (second créneau), à la place des diapos « Un appel complet » et « Dans la fonction inc ». ⏱ 10 min.
+Animation 2 (cycle du processeur) : au chapitre 1, après « Des octets et des instructions ». ⏱ 5 à 7 min. Elle répond aussi à la question : comment le processeur connaît-il la longueur d'une instruction ?
 Les mêmes animations existent en page autonome, à donner aux étudiants : dist/modules/asm_x86/slides/animations-interactives.html.
 -->
 '''

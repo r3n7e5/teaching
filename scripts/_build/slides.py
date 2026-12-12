@@ -124,7 +124,8 @@ def _marp(deck: Path, out: Path, fmt: str, npx: str, meta: dict[str, str]) -> No
         theme = Path(tmp) / 'eliden.css'
         theme.write_text(build_theme(meta), encoding='utf-8')
         cmd = [npx, '-y', MARP, str(deck), '--theme', str(theme), '--html', '--allow-local-files',
-               f'--{fmt}', '-o', str(out)]
+               f'--{fmt}', '-o', str(out),
+               '--no-stdin']   # sinon Marp attend la fin de l'entrée standard et se bloque hors d'un terminal
         out.unlink(missing_ok=True)
         # npx échoue parfois sans rien afficher (cache npm encore verrouillé), ou Marp reste bloqué
         # sans rien produire : délai de 2 min par tentative, puis nouvel essai.
@@ -133,7 +134,7 @@ def _marp(deck: Path, out: Path, fmt: str, npx: str, meta: dict[str, str]) -> No
         journal = ''
         for _ in range(3):
             with tempfile.TemporaryFile() as log:
-                proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
+                proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
                 try:
                     code = proc.wait(timeout=120)
                 except subprocess.TimeoutExpired:

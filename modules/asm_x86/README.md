@@ -34,11 +34,12 @@ Les bases du langage C : types, pointeurs, tableaux, chaînes, fonctions. **Le T
 
 | Créneau | Contenu | Document |
 |---|---|---|
-| C1 | Cours : pourquoi l'assembleur, registres et mémoire, instructions, conditions et boucles, pile et fonctions | [`slides/01-lire-assembleur-x86.md`](slides/01-lire-assembleur-x86.md) |
-| C2-C3 | **TP1 Du C à l'assembleur** : révisions de C, chaque notion face à sa forme assembleur (Word à remplir, ou papier) | [`tp/tp-01-du-c-a-l-assembleur.md`](tp/tp-01-du-c-a-l-assembleur.md) |
-| C4 | **TP2 Lire une fonction** : factorielle récursive, boucle sur un tableau, `gcc -S` ; bonus 64 bits | [`tp/tp-02-lire-une-fonction.md`](tp/tp-02-lire-une-fonction.md) |
+| C1 | Cours, chapitres 1 à 4 : pourquoi l'assembleur, registres et mémoire, instructions, conditions et boucles (1h30) | [`slides/01-lire-assembleur-x86.md`](slides/01-lire-assembleur-x86.md) |
+| C2 | Cours, chapitres 5 et 6 : pile et fonctions, animation de la pile, lire un listing (1 h) ; puis début du TP1 | idem, et [`slides/02-animations.md`](slides/02-animations.md) |
+| C2-C4 | **TP1 Du C à l'assembleur** : révisions de C, chaque notion face à sa forme assembleur (3 h) | [`tp/tp-01-du-c-a-l-assembleur.md`](tp/tp-01-du-c-a-l-assembleur.md) |
+| C5 | **TP2 Lire une fonction** : factorielle récursive, boucle sur un tableau, `gcc -S` ; bonus 64 bits | [`tp/tp-02-lire-une-fonction.md`](tp/tp-02-lire-une-fonction.md) |
 
-**Correction du TP1 à projeter** (deck formateur, exclu de l'archive étudiant) : [`slides/tp-01-du-c-a-l-assembleur.solution.md`](slides/tp-01-du-c-a-l-assembleur.solution.md). Pour l'instant, les exercices 1 (tailles des types), 2 (entiers signés, débordement, `CF` et `OF`) et 6 (divisions). Les étudiants reçoivent les slides **avec** le TP : ne pas mettre dans le cours ce que le TP demande de trouver.
+**Correction du TP1 à projeter** (deck formateur, exclu de l'archive étudiant) : [`slides/tp-01-du-c-a-l-assembleur.solution.md`](slides/tp-01-du-c-a-l-assembleur.solution.md). Une ou plusieurs diapos par exercice, du 1 au 9, et l'antisèche en conclusion. Les étudiants reçoivent les slides **avec** le TP : ne pas mettre dans le cours ce que le TP demande de trouver.
 
 **Animations**, à projeter à la demande pendant le cours (deck séparé, une diapo par étape) : [`slides/02-animations.md`](slides/02-animations.md).
 
@@ -56,6 +57,7 @@ Variante : donner les parties « En C » des exercices 1 à 5 du TP1 en travail 
 - Les deux sujets existent en **PDF** (à imprimer) et en **Word à remplir** (`docx: true` dans leur en-tête) : l'étudiant tape ses réponses dans les cadres, indique son nom en tête et rend le fichier. L'archive étudiant ne contient que le Word, l'archive formateur les deux.
 - TP1 : se fait à l'écran dans le Word, ou sur papier avec le PDF. Compter 3 h (2h40 d'exercices).
 - TP2 : compter 1h45 pour les exercices 1 à 4, plus 30 min pour le bonus 64 bits. Sur un seul créneau de 1h30, finir l'exercice 4 (`gcc -S`) à la maison.
+- **TP bonus « L'IA s'est trompée »** ([`tp/tp-bonus-l-ia-s-est-trompee.md`](tp/tp-bonus-l-ia-s-est-trompee.md)), pour les plus rapides, pendant le TP1 ou le TP2 : douze listings et autant d'explications rédigées comme par une IA, dont une seule est juste ; il faut trouver l'erreur et la prouver par une instruction. 1h30 à 2 h. Archive : `archive.py asm_x86 --tp bonus`.
 - **Mémo « C ↔ assembleur »** ([`tp/tp-02-lire-une-fonction.memo.md`](tp/tp-02-lire-une-fonction.memo.md)) : `archive.py` le joint au TP2, jamais au TP1, dont il donne des réponses.
 - TP2 : les listings de [`assets/tp-02/`](assets/tp-02/), embarqués par `archive.py` dans `tp/fichiers/tp-02/` ; pour l'exercice 4, Compiler Explorer (`godbolt.org`, accès Internet) ou une machine Linux avec `gcc` (`gcc-multilib` pour compiler un programme complet en 32 bits).
 

@@ -105,6 +105,10 @@ pre .hljs-string { color: #b7e0a5; }
 pre .hljs-comment { color: #8fa8ae; font-style: italic; }
 pre .hljs-number, pre .hljs-literal { color: #f6c4a0; }
 pre .hljs-variable, pre .hljs-attr, pre .hljs-params { color: #9fd3e6; }
+/* nginx, apache, ini, dns : sans ces règles, Marp garde son bleu foncé, illisible sur fond nuit */
+pre .hljs-attribute, pre .hljs-type, pre .hljs-title, pre .hljs-symbol { color: #9fd3e6; }
+pre .hljs-section, pre .hljs-meta, pre .hljs-name, pre .hljs-tag, pre .hljs-selector-tag { color: var(--ambre); }
+pre .hljs-punctuation, pre .hljs-operator, pre .hljs-subst { color: var(--ecru); }
 
 table { border-collapse: collapse; font-size: 22px; margin: .3em 0 .6em; }
 th { background: var(--nuit); color: var(--ecru); font-weight: 600; text-align: left; padding: 10px 16px; border: 0; }

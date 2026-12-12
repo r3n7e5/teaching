@@ -28,8 +28,8 @@ FICHIER GÉNÉRÉ par outils/animations.py : modifier le script puis le relancer
 
 <!--
 Deck à projeter à la demande, en complément de 01-lire-assembleur-x86 : une diapo par étape, flèches du clavier pour avancer et reculer.
-Animation 1 (appel de fonction) : au chapitre 5 du cours, à la place des diapos « Un appel complet » et « Dans la fonction inc ». ⏱ 8 à 10 min.
-Animation 2 (cycle du processeur) : au chapitre 1, après « Des octets et des instructions ». ⏱ 5 à 7 min.
+Animation 1 (appel de fonction) : au chapitre 5 du cours (second créneau), à la place des diapos « Un appel complet » et « Dans la fonction inc ». ⏱ 10 min.
+Animation 2 (cycle du processeur) : au chapitre 1, après « Des octets et des instructions ». ⏱ 5 à 7 min. Elle répond aussi à la question : comment le processeur connaît-il la longueur d'une instruction ?
 Les mêmes animations existent en page autonome, à donner aux étudiants : dist/modules/asm_x86/slides/animations-interactives.html.
 -->
 
@@ -1332,10 +1332,10 @@ Modèle volontairement simplifié : un vrai processeur x86 traite plusieurs inst
 <rect x="0" y="32" width="300" height="42" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="10" y="51" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:13px" fill="#5f6f75">0x1000</text>
 <text x="74" y="51" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:16px;font-weight:700" fill="#0c3542">B8 05 00 00 00</text>
+<text x="292" y="51" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:14px;font-weight:700" fill="#b0700e">◂ eip</text>
 <rect x="0" y="78" width="300" height="42" fill="#fff" stroke="#d6dfe1" stroke-width="1.5"/>
 <text x="10" y="97" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:13px" fill="#5f6f75">0x1005</text>
 <text x="74" y="97" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:16px;font-weight:700" fill="#0c3542">83 C0 03</text>
-<text x="292" y="97" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:14px;font-weight:700" fill="#b0700e">◂ eip</text>
 <rect x="0" y="124" width="300" height="42" fill="#fff" stroke="#d6dfe1" stroke-width="1.5"/>
 <text x="10" y="143" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:13px" fill="#5f6f75">0x1008</text>
 <text x="74" y="143" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:16px;font-weight:700" fill="#0c3542">83 F8 08</text>
@@ -1368,12 +1368,12 @@ Modèle volontairement simplifié : un vrai processeur x86 traite plusieurs inst
 <polyline points="870,200 896,200" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,200 894,192 894,208" fill="#d6dfe1"/>
 <polyline points="870,290 896,290" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,290 894,282 894,298" fill="#d6dfe1"/>
 <polyline points="770,170 770,96 634,96" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="622,96 636,88 636,104" fill="#d6dfe1"/>
-<rect x="420" y="60" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
+<rect x="420" y="60" width="200" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="430" y="79" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">eip : prochaine instruction</text>
-<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#b0700e">0x1005</text>
+<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">0x1000</text>
 <rect x="420" y="150" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="169" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">octets lus</text>
-<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#b0700e">B8 05 00 00 00</text>
+<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:14px;font-weight:700" fill="#b0700e">B8 05 00 00 00 83 …</text>
 <rect x="420" y="244" width="200" height="92" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="430" y="263" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">décodeur</text>
 <text x="520" y="307" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px;font-weight:700" fill="#0c3542">—</text>
@@ -1387,8 +1387,8 @@ Modèle volontairement simplifié : un vrai processeur x86 traite plusieurs inst
 <text x="920" y="273" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">drapeau ZF</text>
 <text x="1005" y="307" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">?</text>
 <text x="0" y="392" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:20px;font-weight:700" fill="#0c3542">Lire à 0x1000</text>
-<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">Le processeur envoie la valeur de eip (0x1000) sur le bus d'adresses ; la mémoire lui renvoie les octets qui s'y</text>
-<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">trouvent. eip avance aussitôt de 5, la longueur de l'instruction : il désigne déjà la suivante.</text>
+<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">eip vaut 0x1000 : le processeur lit un bloc d'octets à partir de cette adresse. Il ne sait pas encore où</text>
+<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">s'arrête l'instruction : il lit plus que nécessaire (16 octets d'un coup sur un vrai processeur, 6 ici).</text>
 </svg>
 
 ---
@@ -1437,16 +1437,16 @@ Modèle volontairement simplifié : un vrai processeur x86 traite plusieurs inst
 <polyline points="870,200 896,200" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,200 894,192 894,208" fill="#d6dfe1"/>
 <polyline points="870,290 896,290" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,290 894,282 894,298" fill="#d6dfe1"/>
 <polyline points="770,170 770,96 634,96" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="622,96 636,88 636,104" fill="#d6dfe1"/>
-<rect x="420" y="60" width="200" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
+<rect x="420" y="60" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="79" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">eip : prochaine instruction</text>
-<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">0x1005</text>
-<rect x="420" y="150" width="200" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
+<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#b0700e">0x1005</text>
+<rect x="420" y="150" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="169" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">octets lus</text>
-<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#0c3542">B8 05 00 00 00</text>
+<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#b0700e">B8 05 00 00 00</text>
 <rect x="420" y="244" width="200" height="92" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="263" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">décodeur</text>
 <text x="520" y="298" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px;font-weight:700" fill="#b0700e">mov eax, 5</text>
-<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">B8 : constante → eax</text>
+<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">B8 : + 4 octets de constante</text>
 <rect x="670" y="170" width="200" height="166" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="680" y="189" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">unité de calcul</text>
 <text x="770" y="270" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#0c3542">—</text>
@@ -1456,9 +1456,10 @@ Modèle volontairement simplifié : un vrai processeur x86 traite plusieurs inst
 <rect x="910" y="254" width="190" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="920" y="273" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">drapeau ZF</text>
 <text x="1005" y="307" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">?</text>
-<text x="0" y="392" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:20px;font-weight:700" fill="#0c3542">Décoder B8 05 00 00 00</text>
-<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">Le décodeur reconnaît l'octet B8 : « copier dans eax la constante de 32 bits qui suit ». Les quatre octets</text>
-<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">suivants, 05 00 00 00, lus en little-endian, valent 5. Ces octets sont l'instruction mov eax, 5.</text>
+<text x="0" y="392" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:20px;font-weight:700" fill="#0c3542">Décoder : 5 octets</text>
+<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">Le premier octet, B8, annonce : « copier dans eax une constante de 32 bits ». La constante occupe les 4 octets</text>
+<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">suivants, 05 00 00 00, qui valent 5 en little-endian. L'instruction fait donc 5 octets : eip avance de 5 et</text>
+<text x="0" y="476" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">désigne déjà la suivante (0x1005).</text>
 </svg>
 
 ---
@@ -1516,7 +1517,7 @@ Modèle volontairement simplifié : un vrai processeur x86 traite plusieurs inst
 <rect x="420" y="244" width="200" height="92" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="430" y="263" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">décodeur</text>
 <text x="520" y="298" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px;font-weight:700" fill="#0c3542">mov eax, 5</text>
-<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">B8 : constante → eax</text>
+<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">B8 : + 4 octets de constante</text>
 <rect x="670" y="170" width="200" height="166" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="680" y="189" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">unité de calcul</text>
 <text x="770" y="270" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#b0700e">copie de 5</text>
@@ -1532,7 +1533,7 @@ Modèle volontairement simplifié : un vrai processeur x86 traite plusieurs inst
 </svg>
 
 <!--
-En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant avancer eip dès la lecture.
+Point clé : la longueur d'une instruction x86 n'est écrite nulle part. Le processeur la découvre en décodant, octet après octet : le premier octet (l'opcode) dit ce qui suit. Les octets lus en trop (83 …) ne sont pas perdus : ils serviront à l'instruction suivante.
 -->
 
 ---
@@ -1548,10 +1549,10 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <rect x="0" y="78" width="300" height="42" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="10" y="97" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:13px" fill="#5f6f75">0x1005</text>
 <text x="74" y="97" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:16px;font-weight:700" fill="#0c3542">83 C0 03</text>
+<text x="292" y="97" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:14px;font-weight:700" fill="#b0700e">◂ eip</text>
 <rect x="0" y="124" width="300" height="42" fill="#fff" stroke="#d6dfe1" stroke-width="1.5"/>
 <text x="10" y="143" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:13px" fill="#5f6f75">0x1008</text>
 <text x="74" y="143" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:16px;font-weight:700" fill="#0c3542">83 F8 08</text>
-<text x="292" y="143" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:14px;font-weight:700" fill="#b0700e">◂ eip</text>
 <rect x="0" y="170" width="300" height="42" fill="#fff" stroke="#d6dfe1" stroke-width="1.5"/>
 <text x="10" y="189" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:13px" fill="#5f6f75">0x100B</text>
 <text x="74" y="189" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:16px;font-weight:700" fill="#0c3542">74 03</text>
@@ -1581,12 +1582,12 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <polyline points="870,200 896,200" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,200 894,192 894,208" fill="#d6dfe1"/>
 <polyline points="870,290 896,290" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,290 894,282 894,298" fill="#d6dfe1"/>
 <polyline points="770,170 770,96 634,96" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="622,96 636,88 636,104" fill="#d6dfe1"/>
-<rect x="420" y="60" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
+<rect x="420" y="60" width="200" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="430" y="79" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">eip : prochaine instruction</text>
-<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#b0700e">0x1008</text>
+<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">0x1005</text>
 <rect x="420" y="150" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="169" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">octets lus</text>
-<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#b0700e">83 C0 03</text>
+<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:14px;font-weight:700" fill="#b0700e">83 C0 03 83 F8 08 …</text>
 <rect x="420" y="244" width="200" height="92" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="263" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">décodeur</text>
 <text x="520" y="307" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px;font-weight:700" fill="#b0700e">—</text>
@@ -1600,8 +1601,8 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <text x="920" y="273" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">drapeau ZF</text>
 <text x="1005" y="307" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">?</text>
 <text x="0" y="392" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:20px;font-weight:700" fill="#0c3542">Lire à 0x1005</text>
-<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">Même mécanique : eip (0x1005) part sur le bus d'adresses, trois octets reviennent, et eip avance de 3. Les</text>
-<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">instructions x86 n'ont pas toutes la même longueur.</text>
+<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">eip vaut 0x1005 : le processeur lit un bloc d'octets à partir de cette adresse. Il ne sait pas encore où</text>
+<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">s'arrête l'instruction : il lit plus que nécessaire (16 octets d'un coup sur un vrai processeur, 6 ici).</text>
 </svg>
 
 ---
@@ -1651,16 +1652,16 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <polyline points="870,200 896,200" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,200 894,192 894,208" fill="#d6dfe1"/>
 <polyline points="870,290 896,290" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,290 894,282 894,298" fill="#d6dfe1"/>
 <polyline points="770,170 770,96 634,96" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="622,96 636,88 636,104" fill="#d6dfe1"/>
-<rect x="420" y="60" width="200" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
+<rect x="420" y="60" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="79" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">eip : prochaine instruction</text>
-<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">0x1008</text>
-<rect x="420" y="150" width="200" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
+<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#b0700e">0x1008</text>
+<rect x="420" y="150" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="169" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">octets lus</text>
-<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#0c3542">83 C0 03</text>
+<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#b0700e">83 C0 03</text>
 <rect x="420" y="244" width="200" height="92" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="263" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">décodeur</text>
 <text x="520" y="298" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px;font-weight:700" fill="#b0700e">add eax, 3</text>
-<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">83 C0 : eax += constante</text>
+<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">83 + C0 : + 1 octet de constante</text>
 <rect x="670" y="170" width="200" height="166" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="680" y="189" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">unité de calcul</text>
 <text x="770" y="270" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#0c3542">—</text>
@@ -1670,9 +1671,10 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <rect x="910" y="254" width="190" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="920" y="273" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">drapeau ZF</text>
 <text x="1005" y="307" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">?</text>
-<text x="0" y="392" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:20px;font-weight:700" fill="#0c3542">Décoder 83 C0 03</text>
-<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">83 C0 signifie « ajouter à eax la constante de 8 bits qui suit ». Cette constante est 03. Les octets 83 C0 03</text>
-<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">sont l'instruction add eax, 3.</text>
+<text x="0" y="392" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:20px;font-weight:700" fill="#0c3542">Décoder : 3 octets</text>
+<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">83 annonce : « opération entre un registre et une constante de 8 bits », sans dire laquelle. Il faut lire</text>
+<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">l'octet suivant, C0, pour savoir que c'est une addition sur eax. Reste la constante, sur 1 octet : 03.</text>
+<text x="0" y="476" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">L'instruction fait donc 3 octets : eip avance de 3 et désigne déjà la suivante (0x1008).</text>
 </svg>
 
 ---
@@ -1731,7 +1733,7 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <rect x="420" y="244" width="200" height="92" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="430" y="263" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">décodeur</text>
 <text x="520" y="298" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px;font-weight:700" fill="#0c3542">add eax, 3</text>
-<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">83 C0 : eax += constante</text>
+<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">83 + C0 : + 1 octet de constante</text>
 <rect x="670" y="170" width="200" height="166" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="680" y="189" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">unité de calcul</text>
 <text x="770" y="270" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#b0700e">5 + 3 = 8</text>
@@ -1745,6 +1747,10 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">L'unité de calcul additionne 5 et 3. Le résultat, 8, remplace eax, et les drapeaux sont mis à jour : le résultat</text>
 <text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">n'est pas nul, donc ZF vaut 0.</text>
 </svg>
+
+<!--
+C0 est l'octet « ModR/M » : il précise l'opération (ici add) et l'opérande (ici eax). Pour d'autres valeurs, il annonce encore des octets supplémentaires (un déplacement pour un accès mémoire). C'est pour cela que la longueur ne se connaît qu'au fil du décodage.
+-->
 
 ---
 
@@ -1763,10 +1769,10 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <rect x="0" y="124" width="300" height="42" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="10" y="143" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:13px" fill="#5f6f75">0x1008</text>
 <text x="74" y="143" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:16px;font-weight:700" fill="#0c3542">83 F8 08</text>
+<text x="292" y="143" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:14px;font-weight:700" fill="#b0700e">◂ eip</text>
 <rect x="0" y="170" width="300" height="42" fill="#fff" stroke="#d6dfe1" stroke-width="1.5"/>
 <text x="10" y="189" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:13px" fill="#5f6f75">0x100B</text>
 <text x="74" y="189" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:16px;font-weight:700" fill="#0c3542">74 03</text>
-<text x="292" y="189" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:14px;font-weight:700" fill="#b0700e">◂ eip</text>
 <rect x="0" y="216" width="300" height="42" fill="#fff" stroke="#d6dfe1" stroke-width="1.5"/>
 <text x="10" y="235" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:13px" fill="#5f6f75">0x100D</text>
 <text x="74" y="235" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:16px;font-weight:700" fill="#0c3542">31 C0</text>
@@ -1793,12 +1799,12 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <polyline points="870,200 896,200" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,200 894,192 894,208" fill="#d6dfe1"/>
 <polyline points="870,290 896,290" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,290 894,282 894,298" fill="#d6dfe1"/>
 <polyline points="770,170 770,96 634,96" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="622,96 636,88 636,104" fill="#d6dfe1"/>
-<rect x="420" y="60" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
+<rect x="420" y="60" width="200" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="430" y="79" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">eip : prochaine instruction</text>
-<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#b0700e">0x100B</text>
+<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">0x1008</text>
 <rect x="420" y="150" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="169" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">octets lus</text>
-<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#b0700e">83 F8 08</text>
+<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:14px;font-weight:700" fill="#b0700e">83 F8 08 74 03 31 …</text>
 <rect x="420" y="244" width="200" height="92" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="263" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">décodeur</text>
 <text x="520" y="307" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px;font-weight:700" fill="#b0700e">—</text>
@@ -1812,7 +1818,8 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <text x="920" y="273" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">drapeau ZF</text>
 <text x="1005" y="307" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">0</text>
 <text x="0" y="392" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:20px;font-weight:700" fill="#0c3542">Lire à 0x1008</text>
-<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">Lecture de trois octets à l'adresse 0x1008 ; eip avance à 0x100B.</text>
+<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">eip vaut 0x1008 : le processeur lit un bloc d'octets à partir de cette adresse. Il ne sait pas encore où</text>
+<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">s'arrête l'instruction : il lit plus que nécessaire (16 octets d'un coup sur un vrai processeur, 6 ici).</text>
 </svg>
 
 ---
@@ -1863,16 +1870,16 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <polyline points="870,200 896,200" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,200 894,192 894,208" fill="#d6dfe1"/>
 <polyline points="870,290 896,290" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,290 894,282 894,298" fill="#d6dfe1"/>
 <polyline points="770,170 770,96 634,96" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="622,96 636,88 636,104" fill="#d6dfe1"/>
-<rect x="420" y="60" width="200" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
+<rect x="420" y="60" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="79" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">eip : prochaine instruction</text>
-<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">0x100B</text>
-<rect x="420" y="150" width="200" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
+<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#b0700e">0x100B</text>
+<rect x="420" y="150" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="169" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">octets lus</text>
-<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#0c3542">83 F8 08</text>
+<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#b0700e">83 F8 08</text>
 <rect x="420" y="244" width="200" height="92" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="263" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">décodeur</text>
 <text x="520" y="298" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px;font-weight:700" fill="#b0700e">cmp eax, 8</text>
-<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">83 F8 : eax − constante</text>
+<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">83 + F8 : + 1 octet de constante</text>
 <rect x="670" y="170" width="200" height="166" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="680" y="189" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">unité de calcul</text>
 <text x="770" y="270" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#0c3542">—</text>
@@ -1882,8 +1889,10 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <rect x="910" y="254" width="190" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="920" y="273" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">drapeau ZF</text>
 <text x="1005" y="307" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">0</text>
-<text x="0" y="392" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:20px;font-weight:700" fill="#0c3542">Décoder 83 F8 08</text>
-<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">83 F8 signifie « comparer eax à la constante de 8 bits qui suit », ici 08 : c'est cmp eax, 8.</text>
+<text x="0" y="392" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:20px;font-weight:700" fill="#0c3542">Décoder : 3 octets</text>
+<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">Encore 83 : même forme que l'instruction précédente. Cette fois, l'octet F8 indique une comparaison avec eax. La</text>
+<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">constante, sur 1 octet, vaut 08. L'instruction fait donc 3 octets : eip avance de 3 et désigne déjà la suivante</text>
+<text x="0" y="476" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">(0x100B).</text>
 </svg>
 
 ---
@@ -1943,7 +1952,7 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <rect x="420" y="244" width="200" height="92" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="430" y="263" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">décodeur</text>
 <text x="520" y="298" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px;font-weight:700" fill="#0c3542">cmp eax, 8</text>
-<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">83 F8 : eax − constante</text>
+<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">83 + F8 : + 1 octet de constante</text>
 <rect x="670" y="170" width="200" height="166" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="680" y="189" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">unité de calcul</text>
 <text x="770" y="270" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#b0700e">8 − 8 = 0</text>
@@ -1979,10 +1988,10 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <rect x="0" y="170" width="300" height="42" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="10" y="189" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:13px" fill="#5f6f75">0x100B</text>
 <text x="74" y="189" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:16px;font-weight:700" fill="#0c3542">74 03</text>
+<text x="292" y="189" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:14px;font-weight:700" fill="#b0700e">◂ eip</text>
 <rect x="0" y="216" width="300" height="42" fill="#fff" stroke="#d6dfe1" stroke-width="1.5"/>
 <text x="10" y="235" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:13px" fill="#5f6f75">0x100D</text>
 <text x="74" y="235" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:16px;font-weight:700" fill="#0c3542">31 C0</text>
-<text x="292" y="235" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:14px;font-weight:700" fill="#b0700e">◂ eip</text>
 <rect x="0" y="262" width="300" height="42" fill="#fff" stroke="#d6dfe1" stroke-width="1.5"/>
 <text x="10" y="281" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:13px" fill="#5f6f75">0x100F</text>
 <text x="74" y="281" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:16px;font-weight:700" fill="#0c3542">90</text>
@@ -2006,12 +2015,12 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <polyline points="870,200 896,200" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,200 894,192 894,208" fill="#d6dfe1"/>
 <polyline points="870,290 896,290" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,290 894,282 894,298" fill="#d6dfe1"/>
 <polyline points="770,170 770,96 634,96" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="622,96 636,88 636,104" fill="#d6dfe1"/>
-<rect x="420" y="60" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
+<rect x="420" y="60" width="200" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="430" y="79" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">eip : prochaine instruction</text>
-<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#b0700e">0x100D</text>
+<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">0x100B</text>
 <rect x="420" y="150" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="169" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">octets lus</text>
-<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#b0700e">74 03</text>
+<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:14px;font-weight:700" fill="#b0700e">74 03 31 C0 90 C3 …</text>
 <rect x="420" y="244" width="200" height="92" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="263" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">décodeur</text>
 <text x="520" y="307" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px;font-weight:700" fill="#b0700e">—</text>
@@ -2025,7 +2034,8 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <text x="920" y="273" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">drapeau ZF</text>
 <text x="1005" y="307" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">1</text>
 <text x="0" y="392" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:20px;font-weight:700" fill="#0c3542">Lire à 0x100B</text>
-<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">Lecture de deux octets à l'adresse 0x100B ; eip avance à 0x100D, l'adresse de l'instruction suivante.</text>
+<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">eip vaut 0x100B : le processeur lit un bloc d'octets à partir de cette adresse. Il ne sait pas encore où</text>
+<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">s'arrête l'instruction : il lit plus que nécessaire (16 octets d'un coup sur un vrai processeur, 6 ici).</text>
 </svg>
 
 ---
@@ -2077,16 +2087,16 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <polyline points="870,200 896,200" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,200 894,192 894,208" fill="#d6dfe1"/>
 <polyline points="870,290 896,290" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="908,290 894,282 894,298" fill="#d6dfe1"/>
 <polyline points="770,170 770,96 634,96" fill="none" stroke="#d6dfe1" stroke-width="4" stroke-linejoin="round"/><polygon points="622,96 636,88 636,104" fill="#d6dfe1"/>
-<rect x="420" y="60" width="200" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
+<rect x="420" y="60" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="79" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">eip : prochaine instruction</text>
-<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">0x100D</text>
-<rect x="420" y="150" width="200" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
+<text x="520" y="113" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#b0700e">0x100D</text>
+<rect x="420" y="150" width="200" height="72" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="169" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">octets lus</text>
-<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#0c3542">74 03</text>
+<text x="520" y="203" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#b0700e">74 03</text>
 <rect x="420" y="244" width="200" height="92" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="430" y="263" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">décodeur</text>
 <text x="520" y="298" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px;font-weight:700" fill="#b0700e">je 0x1010</text>
-<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">74 : sauter si ZF = 1</text>
+<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">74 : + 1 octet de distance</text>
 <rect x="670" y="170" width="200" height="166" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="680" y="189" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">unité de calcul</text>
 <text x="770" y="270" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#0c3542">—</text>
@@ -2096,9 +2106,10 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <rect x="910" y="254" width="190" height="72" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="920" y="273" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">drapeau ZF</text>
 <text x="1005" y="307" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">1</text>
-<text x="0" y="392" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:20px;font-weight:700" fill="#0c3542">Décoder 74 03</text>
-<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">74 est le saut conditionnel je : « sauter si ZF vaut 1 ». L'octet 03 est la distance du saut, comptée depuis</text>
-<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">l'instruction suivante : 0x100D + 3 = 0x1010.</text>
+<text x="0" y="392" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:20px;font-weight:700" fill="#0c3542">Décoder : 2 octets</text>
+<text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">74 annonce le saut conditionnel je (« sauter si ZF vaut 1 »), suivi de la distance du saut sur 1 octet : 03,</text>
+<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">comptée depuis l'instruction suivante, soit 0x100D + 3 = 0x1010. L'instruction fait donc 2 octets : eip avance</text>
+<text x="0" y="476" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">de 2 et désigne déjà la suivante (0x100D).</text>
 </svg>
 
 ---
@@ -2161,7 +2172,7 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <rect x="420" y="244" width="200" height="92" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
 <text x="430" y="263" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">décodeur</text>
 <text x="520" y="298" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:18px;font-weight:700" fill="#0c3542">je 0x1010</text>
-<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">74 : sauter si ZF = 1</text>
+<text x="520" y="324" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:13px" fill="#0c3542">74 : + 1 octet de distance</text>
 <rect x="670" y="170" width="200" height="166" fill="#fdf1dd" stroke="#b0700e" stroke-width="3"/>
 <text x="680" y="189" style="font-family:InterVar,sans-serif;font-size:13px" fill="#5f6f75">unité de calcul</text>
 <text x="770" y="270" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px;font-weight:700" fill="#b0700e">0x100D + 3</text>
@@ -2173,7 +2184,8 @@ En réalité, la longueur n'est connue qu'au décodage ; on simplifie en faisant
 <text x="1005" y="307" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:22px;font-weight:700" fill="#0c3542">1</text>
 <text x="0" y="392" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:20px;font-weight:700" fill="#0c3542">Exécuter je 0x1010</text>
 <text x="0" y="422" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">ZF vaut 1 : le saut est pris. Sauter, c'est simplement écrire dans eip, qui passe à 0x1010. Les octets 31 C0 et</text>
-<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">90 ne seront jamais lus : le processeur ne saura même pas que c'était xor eax, eax.</text>
+<text x="0" y="449" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">90 ont peut-être été lus dans le bloc, mais ne seront jamais décodés : le processeur ne saura même pas que</text>
+<text x="0" y="476" style="font-family:InterVar,sans-serif;font-size:19px" fill="#0c3542">c'était xor eax, eax.</text>
 </svg>
 
 <!--

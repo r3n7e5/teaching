@@ -24,7 +24,7 @@ h2::before { content: "; "; }
 **Renan DARCEL**
 
 <!--
-⏱ 1h30 en tout. Les repères de temps sont en tête de chaque chapitre.
+⏱ 2h30 en tout, sur deux créneaux : chapitres 1 à 4 en 1h30 (premier créneau), puis chapitres 5 et 6 avec l'animation de la pile en 1 h environ (début du second créneau, avant le TP1). Les repères de temps sont en tête de chaque chapitre.
 But du module : à la fin, chacun sait LIRE un listing x86 32 bits et retrouver le C qui se cache derrière. On n'écrit pas d'assembleur.
 Fil conducteur : chaque diapo met le C à côté de l'assembleur. Le TP1 reprend la même logique, question par question.
 -->
@@ -86,7 +86,7 @@ Diapo retirée de la version étudiant. À sauter si la promotion me connaît d�
 # Pourquoi l'assembleur ?
 
 <!--
-⏱ 0:00 → 0:12
+⏱ Créneau 1 : 0:00 → 0:20
 -->
 
 ---
@@ -197,6 +197,7 @@ Une instruction = **1 à 15 octets**.
 Sortie réelle (gcc 11, -m32 -O0). À refaire en démo : gcc -m32 -O0 -c reponse.c && objdump -d -M intel reponse.o
 Colonne de gauche : l'adresse ; au milieu : les octets (opcodes) ; à droite : la traduction lisible. Assembleur et code machine, c'est la même information.
 0x2a = 42. La valeur de retour d'une fonction est dans EAX : on y revient au chapitre 5.
+Question fréquente : comment le processeur sait-il où s'arrête une instruction, puisqu'elles n'ont pas toutes la même longueur ? Il lit un bloc d'octets (16 à la fois sur un processeur moderne), puis le premier octet, l'opcode, annonce la suite : b8 = « mov eax » suivi d'une constante de 4 octets, donc 5 octets en tout. Pour certains opcodes, un deuxième octet précise les opérandes et peut annoncer encore d'autres octets. La longueur se découvre donc au décodage, octet après octet. C'est montré dans l'animation du processeur (deck 02-animations).
 Les deux premières instructions et les deux dernières reviennent dans presque toutes les fonctions : prologue et épilogue (chapitre 5).
 -->
 
@@ -225,18 +226,27 @@ Pourquoi le 32 bits dans ce cours : c'est le plus simple à lire (arguments sur 
 
 ## CISC et RISC
 
-| | CISC : x86 | RISC : ARM, RISC-V |
-|---|---|---|
-| Jeu d'instructions | très riche, des centaines d'instructions | réduit, instructions simples |
-| Taille d'une instruction | variable : 1 à 15 octets | fixe : 4 octets (en général) |
-| Accès mémoire | dans presque toute instruction | instructions dédiées (*load*, *store*) |
-| Code produit | plus compact | plus long, plus régulier |
-| Où | PC, serveurs | téléphones, embarqué, Mac récents |
+<style scoped>
+table { font-size: 18px; }
+</style>
 
-**Bonne nouvelle :** une vingtaine d'instructions couvrent l'essentiel de ce que produit un compilateur.
+| | x86 | ARM | RISC-V |
+|---|---|---|---|
+| Famille | **CISC** | **RISC** | **RISC** |
+| Instructions | des centaines, complexes | réduites, simples | un petit socle, plus des extensions |
+| Taille d'une instruction | variable : 1 à 15 octets | 4 octets (ou 2) | 4 octets (ou 2) |
+| Accès mémoire | dans presque toute instruction | instructions dédiées (*load*, *store*) | instructions dédiées (*load*, *store*) |
+| Qui le contrôle | Intel et AMD | la société Arm, sous licence payante | personne : norme **ouverte et gratuite** |
+| Où | PC, serveurs | téléphones, Mac, Raspberry Pi | microcontrôleurs, objets connectés, en plein essor |
+
+Une vingtaine d'instructions x86 couvrent l'essentiel de ce que produit un compilateur.
 
 <!--
 CISC : Complex Instruction Set Computer ; RISC : Reduced Instruction Set Computer.
+RISC-V (« risque five ») : né en 2010 à l'université de Berkeley, cinquième jeu RISC conçu là-bas. N'importe qui peut fabriquer un processeur RISC-V sans payer de licence, ce qui n'est le cas ni de x86 ni d'ARM. La norme est tenue par RISC-V International, une association. Le jeu est modulaire : un socle d'entiers (RV32I, RV64I) et des extensions désignées par une lettre (M multiplication, F et D flottants, C instructions compressées sur 2 octets, V vecteurs).
+Exemples à citer (À VÉRIFIER avant de les donner comme sûrs) : les microcontrôleurs ESP32-C3 et suivants d'Espressif, des contrôleurs de disques, des microcontrôleurs internes de cartes graphiques ; de nombreux fabricants chinois s'y mettent, car le jeu n'est soumis à aucune licence étrangère.
+Pour le reverse : IDA et Ghidra désassemblent RISC-V ; les firmwares d'objets connectés en contiennent de plus en plus.
+ARM « ou 2 octets » : le mode Thumb. RISC-V « ou 2 octets » : l'extension C.
 En interne, un processeur x86 moderne découpe ses instructions en micro-opérations de type RISC : la frontière est aujourd'hui surtout celle du jeu d'instructions visible.
 Conséquence de la longueur variable pour le reverse : si on commence à désassembler un octet trop tôt ou trop tard, on lit des instructions différentes, toutes valides. Les protections anti-désassemblage en jouent.
 Les réflexes acquis sur x86 se transposent : registres, pile, appels, sauts conditionnels existent partout.
@@ -273,7 +283,7 @@ Trois notations de l'hexadécimal à reconnaître : 0x2a (C, gdb), 2Ah (IDA, MAS
 # Registres et mémoire
 
 <!--
-⏱ 0:12 → 0:30
+⏱ Créneau 1 : 0:20 → 0:45
 -->
 
 ---
@@ -508,7 +518,7 @@ Volontairement absent du schéma : où vont les variables locales et les blocs d
 # Les instructions
 
 <!--
-⏱ 0:30 → 0:55
+⏱ Créneau 1 : 0:45 → 1:15
 -->
 
 ---
@@ -909,7 +919,7 @@ La méthode à retenir : une colonne par registre, une ligne par instruction. C'
 # Conditions et boucles
 
 <!--
-⏱ 0:55 → 1:08
+⏱ Créneau 1 : 1:15 → 1:30
 -->
 
 ---
@@ -1121,7 +1131,7 @@ Le switch : soit une suite de cmp / je, soit une table de sauts (jmp dword ptr [
 # La pile et les fonctions
 
 <!--
-⏱ 1:08 → 1:25. Le chapitre le plus important pour la suite : prendre le temps de dérouler l'exemple inc au tableau.
+⏱ Créneau 2 : 0:00 → 0:45, animation de la pile comprise (deck 02-animations, 10 min). Le chapitre le plus important pour la suite : prendre le temps de dérouler l'exemple inc au tableau.
 -->
 
 ---
@@ -1427,7 +1437,7 @@ Le bonus du TP2 est un listing 64 bits Windows.
 # Lire un listing
 
 <!--
-⏱ 1:25 → 1:30
+⏱ Créneau 2 : 0:45 → 1:00, puis début du TP1
 -->
 
 ---

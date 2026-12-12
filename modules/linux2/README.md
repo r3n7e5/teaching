@@ -54,13 +54,13 @@ Domaine interne : `valtorine.internal`. **Les étudiants installent eux-mêmes `
 | | | C3 | Phase 3 : HTTPS avec l'autorité de certification de Valtorine | J1 |
 | | | C4 | Phase 4 : MariaDB, PHP-FPM, intranet WordPress, phpMyAdmin par tunnel SSH | J2 |
 | | | C5 | Phase 5 : sauvegarde **et restauration** de l'intranet, SFTP chrooté pour un partenaire | J3 |
-| **2** | **TP2 Services d'infrastructure** | C6 | Phase 1 : `proxy` cloné depuis l'image de base, nginx en reverse proxy, `app` joignable seulement par le proxy | J4 |
-| | | C7 | Phase 2 : DNS interne (bind9), zone `valtorine.internal` | — |
-| | | C8 | Phase 3 : messagerie simulée (Mailpit), alertes par mail (Postfix satellite), SPF / DKIM / DMARC, analyse d'un phishing | J5 |
-| | | C9 | Phase 4 : Docker, `run`, Dockerfile | J6 |
-| | — | C10 | Rattrapage des jalons · **préparation de la pause** (état J6, snapshot, export) | — |
+| **2** | **TP2 Services d'infrastructure** | C6 | Phase 1 : `proxy` cloné depuis l'image de base, certificat par demande signée, nginx en reverse proxy, vraie IP du client | — |
+| | | C7 | Phase 2 : durcir le frontal — `app` joignable seulement par le proxy (nftables), limitation de débit sur la connexion, fail2ban contre la force brute et les scans, **avec tests** | J4 |
+| | | C8 | Phase 3 : DNS interne (bind9), zone `valtorine.internal` | — |
+| | | C9 | Phase 4 : messagerie simulée (Mailpit), alertes par mail (Postfix satellite), SPF / DKIM / DMARC, analyse d'un phishing | J5 |
+| | | C10 | Phase 5 : Docker, `run`, Dockerfile | J6 |
 | *Noël* | — | — | Pas de TP à la maison · VM sauvegardées (état J6) | — |
-| **3** | **TP3 Conteneuriser et automatiser** | C11 | Retour sur l'épreuve Linux 1 · remise en route · docker compose | — |
+| **3** | **TP3 Conteneuriser et automatiser** | C11 | Retour sur l'épreuve Linux 1 · remise en route et **rattrapage des jalons J4 à J6** · docker compose | — |
 | | | C12 | L'intranet en conteneurs derrière nginx | J7 |
 | | | C13-C14 | Ansible : inventaire, playbooks idempotents, rôles, templates, `ansible-vault`, git · reconstruire `app` à partir de rien | J8 |
 | | — | C15 | Tampon · constitution des groupes et présentation de l'épreuve | — |
@@ -79,9 +79,9 @@ Domaine interne : `valtorine.internal`. **Les étudiants installent eux-mêmes `
 | J1 · HTTPS | `www` et `intranet` servis en HTTPS par Apache avec un certificat signé par la CA de Valtorine (SAN corrects) ; HTTP redirigé ; signature du serveur masquée ; pas de listage de répertoire |
 | J2 · Intranet | WordPress en ligne (une page, un article) ; base dédiée et compte MariaDB limité à cette base ; fichiers non modifiables par `www-data` hors `wp-content` ; phpMyAdmin joignable **uniquement par tunnel SSH** |
 | J3 · Sauvegarde et SFTP | sauvegarde base + fichiers lancée par un timer ; **restauration prouvée** ; partenaire en SFTP chrooté, sans shell |
-| J4 · Reverse proxy | `www` et `intranet` servis par nginx sur `proxy` ; `app` refuse le web qui ne vient pas de `proxy` ; vraie IP du client dans les journaux d'Apache |
+| J4 · Frontal | `www` et `intranet` servis par nginx sur `proxy` ; `app` refuse le web qui ne vient pas de `proxy` ; vraie IP du client dans les journaux d'Apache ; `/wp-login.php` limité (429) ; prisons fail2ban contre la force brute et les scans, testées |
 | J5 · DNS et mail | zone `valtorine.internal` (directe et inverse) servie par `app`, récursion limitée, transfert de zone refusé ; `proxy` résout par `app` ; alertes de `app` reçues dans la messagerie ; SPF et DMARC publiés |
-| J6 · Docker | image construite depuis un Dockerfile ; conteneur en service, publié seulement là où il faut — **état de référence avant Noël** |
+| J6 · Docker | image construite depuis un Dockerfile ; conteneur en service, publié seulement là où il faut |
 | J7 · Compose | intranet déployé avec docker compose, derrière nginx |
 | J8 · Ansible | `app` reconstruite à partir de rien par les playbooks, rejouables sans changement (`changed=0`) ; secrets chiffrés avec `ansible-vault` |
 

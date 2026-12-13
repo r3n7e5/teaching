@@ -31,3 +31,7 @@ desktop.ini
 
 # Réglages locaux de Claude Code
 .claude/settings.local.json
+
+# Déploiement de CTFd : fichiers propres à une installation (serveur, secrets)
+modules/commun/ctfd/deploiement/inventaire.ini
+modules/commun/ctfd/deploiement/group_vars/ctfd/vault.yml

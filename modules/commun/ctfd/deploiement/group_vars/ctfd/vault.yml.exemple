@@ -1,0 +1,6 @@
+# Copier en vault.yml, remplacer les valeurs, puis CHIFFRER :
+#     ansible-vault encrypt group_vars/ctfd/vault.yml
+# Générer chaque secret avec :  openssl rand -hex 32
+vault_ctfd_secret_key: "a-remplacer"
+vault_ctfd_db_password: "a-remplacer"
+vault_ctfd_db_root_password: "a-remplacer"

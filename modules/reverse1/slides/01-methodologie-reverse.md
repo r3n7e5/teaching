@@ -23,7 +23,7 @@ h2::before { content: "; "; }
 **Renan DARCEL**
 
 <!--
-⏱ 1h à 1h15 de cours, le reste du module est en TP (70 % du temps).
+⏱ 1h20 de cours environ, le reste du module est en TP (70 % du temps).
 Prérequis : le module Assembleur x86 (lire un listing 32 bits, la pile, les conventions d'appel). Ici on ne refait pas l'assembleur : on apprend une méthode et un outil.
 Conventions reprises du module Assembleur : syntaxe Intel, pile dessinée adresses basses en haut.
 -->
@@ -34,10 +34,9 @@ Conventions reprises du module Assembleur : syntaxe Intel, pile dessinée adress
 
 1. La rétro-ingénierie
 2. La méthode
-3. Le format PE
+3. Windows : le format PE et la mémoire
 4. IDA
 5. Échauffement
-6. Les TP
 
 ---
 
@@ -49,36 +48,6 @@ Conventions reprises du module Assembleur : syntaxe Intel, pile dessinée adress
 
 <!--
 ⏱ 0:00 → 0:12
--->
-
----
-
-## Organisation
-
-<div class="colonnes">
-<div>
-
-**Deux jours**
-
-- **Jour 1, matin** : TP en autonomie, puis ce cours et les premiers TP
-- **Jour 1, après-midi** : TP dirigés
-- **Jour 2** : TP libres, puis évaluation
-
-</div>
-<div>
-
-**70 % de TP**
-
-Le reverse ne s'apprend pas en regardant. Il s'apprend en cherchant, en se trompant et en recommençant.
-
-</div>
-</div>
-
-<div class="question">Qui a déjà ouvert un programme dans IDA ou Ghidra ?</div>
-
-<!--
-À COMPLÉTER avant la séance : les dates des deux jours (en 2025-2026 : 10 décembre et 16 janvier) et la forme de l'évaluation.
-Le « TP en autonomie » du matin, avant le cours, sert à mesurer où chacun en est : laisser chercher sans aide, puis reprendre avec la méthode.
 -->
 
 ---
@@ -247,7 +216,7 @@ Dans les TP, on travaille d'abord sur l'assembleur : le décompilateur vient apr
 
 On lit le programme **sans l'exécuter**.
 
-- désassembleur, décompilateur
+- désassembleur : on lit l'**assembleur**
 - chaînes, fonctions importées
 - on **formule** des hypothèses
 
@@ -442,15 +411,15 @@ On les formule en lisant, on les vérifie en exécutant.
 
 ### 03
 
-# Le format PE
+# Windows
 
 <!--
-⏱ 0:30 → 0:42
+⏱ 0:30 → 0:52 : le format PE, la mémoire d'un programme une fois lancé (rappel du module Assembleur), puis trois réflexes : les imports, main, les chaînes UTF-16.
 -->
 
 ---
 
-## Les premiers octets d'un .exe
+## Un fichier inconnu
 
 <div class="log">
 
@@ -466,14 +435,58 @@ On les formule en lisant, on les vérifie en exécutant.
 
 </div>
 
-<div class="question">Que signifient les deux lettres « MZ » ?</div>
+<div class="question">Quel est ce fichier ? Qu'est-ce qui le trahit ?</div>
+
+<div class="question">Que se passe-t-il quand on le lance ?</div>
 
 <!--
 Extrait réel (lignes choisies) du programme d'exemple de l'ancien support.
+À l'oral, 2 à 3 minutes. Ne pas dire que c'est un exécutable : laisser la salle chercher dans le vidage ce qui est lisible (MZ, « This program cannot be run in DOS mode », PE), avant de montrer la diapo suivante, qui donne la réponse.
+-->
+
+---
+
+## Le format PE : la réponse
+
+<style scoped>
+table { font-size: 19px; }
+td, th { padding: 6px 12px; }
+</style>
+
+<div class="colonnes">
+<div>
+
+***Portable Executable*** : le format des `.exe` et des `.dll` de Windows
+
+| Offset | Octets | Sens |
+|---|---|---|
+| `0x00` | `4D 5A` | « MZ » : la signature |
+| `0x3C` | `F0 00 00 00` | l'en-tête PE est en `0xF0` |
+| `0xF0` | `50 45 00 00` | « PE\0\0 » |
+| `0xF4` | `4C 01` | processeur x86 32 bits |
+| `0xF6` | `05 00` | 5 sections |
+
+</div>
+<div>
+
+**Quand on lance un `.exe`, Windows :**
+
+1. **lit les en-têtes** : processeur, sections, point d'entrée
+2. **place chaque section** en mémoire, avec ses droits
+3. **charge les DLL** et remplit la table des imports
+4. **crée la pile**, puis saute au **point d'entrée**
+
+</div>
+</div>
+
+<!--
 MZ : les initiales de Mark Zbikowski, l'ingénieur de Microsoft qui a conçu le format des exécutables de MS-DOS. Tout .exe et toute .dll commencent encore par ces deux octets.
-« This program cannot be run in DOS mode » : un petit programme DOS, conservé par compatibilité, qui affiche ce message.
-À l'offset 0x3C, la valeur F0 00 00 00 (little-endian : 0xF0) : l'adresse de l'en-tête PE dans le fichier. On y trouve bien « PE\0\0 », puis 4C 01 (0x014C : processeur x86 32 bits) et 05 00 (5 sections).
-PE : Portable Executable. Sous Linux, l'équivalent est le format ELF (signature 7F 45 4C 46).
+« This program cannot be run in DOS mode » (de 0x40 à 0x6F) : un petit programme DOS, conservé par compatibilité, qui affiche ce message.
+Valeurs en little-endian : F0 00 00 00 = 0xF0 ; 4C 01 = 0x014C (x86 32 bits ; 0x8664 en 64 bits) ; 05 00 = 5.
+Étape 2 : chaque section va à ImageBase + son adresse virtuelle relative (diapo « Du fichier à la mémoire »), code en r-x, données en rw-.
+Étape 4 : le point d'entrée n'est pas main, mais le code d'initialisation du compilateur, qui appelle main. Le tas est créé aussi.
+PE couvre aussi les .sys (pilotes) et le 64 bits (PE32+). Équivalent sous Linux : ELF (signature 7F 45 4C 46) ; sous macOS : Mach-O.
+Les diapos suivantes détaillent les en-têtes et les sections ; la dernière du chapitre montre le résultat en mémoire.
 -->
 
 ---
@@ -578,6 +591,195 @@ Pour charger les ressources : cocher « Load resources » à l'ouverture du fich
 
 ---
 
+## La mémoire d'un programme Windows 32 bits
+
+<svg viewBox="0 0 1120 500" width="1120" height="500" xmlns="http://www.w3.org/2000/svg">
+<text x="310" y="14" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:15px" fill="#5f6f75">adresses basses</text>
+<rect x="150" y="22" width="320" height="32" fill="#fff" stroke="#0c3542" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="310" y="44" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:16px" fill="#5f6f75">interdit</text>
+<text x="138" y="34" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0x00000000</text>
+<text x="570" y="44" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">le pointeur NULL tombe ici : y accéder fait planter</text>
+<rect x="150" y="54" width="320" height="42" fill="#fdf1dd" stroke="#0c3542" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="310" y="81" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:16px" fill="#5f6f75">réservé à la pile</text>
+<text x="138" y="60" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0x000B0000</text>
+<text x="570" y="81" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">la place pour grandir : 1 Mo en tout, par défaut</text>
+<rect x="150" y="96" width="320" height="16" fill="#c0392b" stroke="#0c3542" stroke-width="1.5"/>
+<text x="570" y="110" style="font-family:InterVar,sans-serif;font-size:18px" fill="#c0392b">page de garde : l'alarme quand la pile grandit</text>
+<rect x="150" y="112" width="320" height="48" fill="#f2a93b" stroke="#0c3542" stroke-width="1.5"/>
+<text x="310" y="142" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:20px" fill="#0c3542">Pile (stack)</text>
+<text x="490" y="142" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#b0700e">rw-</text>
+<text x="570" y="142" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">une <tspan font-weight="700">frame</tspan> par appel de fonction : esp, ebp</text>
+<rect x="150" y="160" width="320" height="28" fill="#fff" stroke="#0c3542" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="310" y="180" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:16px" fill="#5f6f75">libre</text>
+<text x="138" y="166" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0x001B0000</text>
+<rect x="150" y="188" width="320" height="44" fill="#0c3542" stroke="#0c3542" stroke-width="1.5"/>
+<text x="310" y="216" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:20px" fill="#f3f5f2">.text</text>
+<text x="138" y="194" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0x00400000</text>
+<text x="490" y="216" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#b0700e">r-x</text>
+<text x="570" y="216" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">le <tspan font-weight="700">code</tspan> : les instructions, là où pointe eip</text>
+<rect x="150" y="232" width="320" height="32" fill="#3d5f68" stroke="#0c3542" stroke-width="1.5"/>
+<text x="310" y="254" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:20px" fill="#f3f5f2">.rdata</text>
+<text x="490" y="254" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#b0700e">r--</text>
+<text x="570" y="254" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">les constantes : chaînes littérales</text>
+<rect x="150" y="264" width="320" height="32" fill="#e7eef0" stroke="#0c3542" stroke-width="1.5"/>
+<text x="310" y="286" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:20px" fill="#0c3542">.data</text>
+<text x="490" y="286" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#b0700e">rw-</text>
+<text x="570" y="286" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">les variables globales</text>
+<rect x="150" y="296" width="320" height="50" fill="#fdf1dd" stroke="#0c3542" stroke-width="1.5"/>
+<text x="310" y="327" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:20px" fill="#0c3542">Tas (heap)</text>
+<text x="138" y="302" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0x00B70000</text>
+<text x="490" y="327" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#b0700e">rw-</text>
+<text x="570" y="327" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">alloué à la demande, pendant l'exécution</text>
+<rect x="150" y="346" width="320" height="46" fill="#fff" stroke="#0c3542" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="310" y="375" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:16px" fill="#5f6f75">libre</text>
+<rect x="150" y="392" width="320" height="38" fill="#3d5f68" stroke="#0c3542" stroke-width="1.5"/>
+<text x="310" y="417" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:20px" fill="#f3f5f2">DLL</text>
+<text x="138" y="398" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0x75000000</text>
+<text x="490" y="417" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:17px" fill="#b0700e">r-x…</text>
+<text x="570" y="417" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">kernel32, ntdll… : les fonctions de Windows</text>
+<rect x="150" y="430" width="320" height="38" fill="#061c24" stroke="#0c3542" stroke-width="1.5"/>
+<text x="310" y="455" text-anchor="middle" style="font-family:Jost,sans-serif;font-weight:600;font-size:20px" fill="#f3f5f2">Noyau</text>
+<text x="138" y="436" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0x80000000</text>
+<text x="570" y="455" style="font-family:InterVar,sans-serif;font-size:18px" fill="#0c3542">réservé au système : inaccessible au programme</text>
+<text x="138" y="468" text-anchor="end" style="font-family:'JetBrains Mono',monospace;font-variant-ligatures:none;font-size:15px" fill="#5f6f75">0xFFFFFFFF</text>
+<text x="310" y="486" text-anchor="middle" style="font-family:InterVar,sans-serif;font-size:15px" fill="#5f6f75">adresses hautes</text>
+<polyline points="144,200 132,200 132,277 144,277" fill="none" stroke="#0c3542" stroke-width="2.5"/>
+<text x="122" y="256.5" text-anchor="end" style="font-family:Jost,sans-serif;font-weight:600;font-size:18px" fill="#0c3542">le .exe</text>
+<line x1="446" y1="134" x2="446" y2="70" stroke="#b0700e" stroke-width="5"/><polygon points="446,60 437,74 455,74" fill="#b0700e"/>
+<line x1="446" y1="332" x2="446" y2="370" stroke="#b0700e" stroke-width="5"/><polygon points="446,380 437,366 455,366" fill="#b0700e"/>
+<text x="570" y="375" style="font-family:InterVar,sans-serif;font-size:17px" fill="#b0700e">le tas grandit, en général, vers les adresses hautes</text>
+<text x="570" y="179" style="font-family:InterVar,sans-serif;font-size:17px" fill="#b0700e">la pile grandit vers les adresses basses</text>
+</svg>
+
+<!--
+Diapo reprise du module Assembleur x86 : un rappel, pas un cours. Adresses relevées le 09/12/2026 sur un programme 32 bits (Windows 11, pile de 1 Mo, la taille par défaut de Visual Studio). Les hauteurs ne sont pas à l'échelle. Convention : adresses basses en haut, comme dans IDA.
+Lien avec les diapos sur le format PE : l'exécutable est chargé en ImageBase (0x00400000), sa section .text commence en 0x00401000, d'où les sub_401000 d'IDA. Avec l'ASLR, l'exécutable, la pile, le tas et les DLL peuvent changer de place d'un lancement à l'autre : les adresses du débogueur diffèrent alors de celles d'IDA.
+Les DLL : c'est là que vivent les fonctions importées (printf dans msvcrt, CreateFile dans kernel32). Un call vers une fonction importée quitte le code du programme : dans le débogueur, on l'enjambe (F8) plutôt que d'y entrer.
+Ce qu'il faut savoir lire dans un listing : une adresse fixe (0x00403000) = variable globale ou chaîne ; [ebp-…] ou [esp+…] = la pile ; un pointeur rendu par malloc = le tas.
+La pile est AVANT l'exécutable et grandit vers les adresses basses : dans le débogueur, esp vaut typiquement 0x0019F… ou 0x001AF…
+ATTENTION, MinGW (EZ.exe, compilé avec TDM-GCC) : sa pile fait 2 Mo, elle ne tient plus avant 0x00400000 et Windows la place APRÈS l'exécutable (0x00420000 à 0x00620000 dans l'essai). exo2.exe (Visual Studio, pile de 1 Mo) suit le schéma. À expliquer si un étudiant compare les deux.
+Page de garde : quand le programme la touche, Windows agrandit la pile ; si la place réservée est épuisée (récursion infinie), exception « stack overflow ».
+Droits : r = lecture, w = écriture, x = exécution. Aucune zone n'est à la fois inscriptible et exécutable : c'est la protection DEP (NX). Même idée que l'astuce sur les sections : une zone rwx est suspecte.
+Sous Linux 32 bits, l'ordre est différent (pile tout en haut, juste avant le noyau en 0xC0000000) : c'est le schéma de beaucoup de livres.
+-->
+
+---
+## Appeler Windows : les fonctions importées
+
+<style scoped>
+pre { font-size: 17px; line-height: 1.35; }
+li, p { font-size: 21px; }
+</style>
+
+<div class="colonnes">
+<div>
+
+```nasm
+push  0                ; uType : MB_OK
+push  offset aTitre    ; lpCaption
+push  offset aMessage  ; lpText
+push  0                ; hWnd : NULL
+call  ds:MessageBoxA
+```
+
+```nasm
+call  sub_401D20
+...
+sub_401D20:            ; un simple relais
+jmp   ds:printf
+```
+
+</div>
+<div>
+
+- `ds:` : l'appel passe par la **table des imports**, remplie par Windows au chargement
+- certains compilateurs passent par un **relais** : un `jmp` vers la table
+- l'API Windows est en **`stdcall`** : pas de `add esp` après l'appel
+- `A` ou `W` à la fin du nom : chaînes **ANSI** ou **UTF-16**
+
+Fonction inconnue : sa **documentation Microsoft** donne les arguments, dans l'ordre.
+
+</div>
+</div>
+
+<!--
+Exemple construit pour l'illustration. MessageBoxA(hWnd, lpText, lpCaption, uType) : les arguments sont empilés de droite à gauche, donc uType en premier. Retour dans eax : le bouton cliqué.
+« ds: » vient de l'adressage indirect : call dword ptr [adresse d'une case de la table des imports]. C'est l'étape 3 de la diapo « Le format PE : la réponse ».
+Le relais est typique de GCC / MinGW (les binaires de ce type en contiennent une série, groupés à la fin du code) ; Visual Studio appelle en général directement la table. Le nom que donne IDA au relais (printf, j_printf…) dépend de la version : À VÉRIFIER sur IDA Free.
+Les fonctions de la bibliothèque C (printf, strcmp, malloc) sont en cdecl, même importées d'une DLL : là, l'appelant fait bien add esp. C'est le nom de la fonction qui dit la convention, pas la façon de l'appeler.
+La documentation : learn.microsoft.com, en tapant le nom de la fonction. Dans IDA, renommer ensuite les variables qui reçoivent les arguments ou le résultat.
+Au débogueur, on enjambe ces appels (F8) : leur code est dans une DLL de Windows, pas dans le programme.
+-->
+
+---
+
+## Le point d'entrée n'est pas main
+
+<style scoped>
+pre { font-size: 17px; line-height: 1.35; }
+li, p { font-size: 21px; }
+</style>
+
+<div class="colonnes">
+<div>
+
+IDA s'ouvre sur **`start`**, le code de démarrage du compilateur : il prépare le programme, **appelle `main`**, puis passe sa valeur de retour à **`exit`**.
+
+```nasm
+push  eax              ; envp
+push  ecx              ; argv
+push  edx              ; argc
+call  sub_4011A0       ; main ?
+add   esp, 0Ch
+push  eax
+call  ds:exit
+```
+
+</div>
+<div>
+
+**Retrouver `main`**
+
+- IDA la nomme souvent **seul** : regarder la liste des fonctions
+- partir d'une **chaîne** du programme, puis `X` pour remonter
+- dans `start` : l'appel à **3 arguments** dont le résultat part dans `exit`
+
+Ne pas lire `start` en entier : il n'a **rien à voir** avec le programme étudié.
+
+</div>
+</div>
+
+<!--
+Schéma simplifié, construit pour l'illustration : le vrai code de démarrage fait des dizaines de lignes et plusieurs appels, et l'ordre des registres varie.
+AddressOfEntryPoint (en-tête PE) pointe sur ce code, pas sur main. Visual Studio et GCC ont chacun le leur : leur forme aide d'ailleurs à reconnaître le compilateur.
+main(int argc, char *argv[], char *envp[]) : trois arguments, poussés à l'envers. Un programme graphique a WinMain, avec quatre arguments, appelée par le même mécanisme.
+IDA retrouve main par ses signatures de bibliothèques (FLIRT) quand il reconnaît le compilateur ; sinon, la fonction reste un sub_… et on applique les deux autres méthodes.
+Le code de démarrage importe des fonctions qui peuvent inquiéter à tort (IsDebuggerPresent, par exemple, chez Visual Studio) : un import n'est pas forcément utilisé par le code du programme. Vérifier avec X qui l'appelle.
+-->
+
+---
+
+## Les chaînes : ASCII ou UTF-16
+
+| En C | Octets en mémoire | Dans un éditeur hexadécimal |
+|---|---|---|
+| `"Bonjour"` | `42 6F 6E 6A 6F 75 72 00` | `Bonjour.` |
+| `L"Bonjour"` | `42 00 6F 00 6E 00 6A 00 6F 00 75 00 72 00 00 00` | `B.o.n.j.o.u.r...` |
+
+- Windows travaille en interne en **UTF-16** : 2 octets par caractère, `wchar_t` en C
+- un octet `00` **un sur deux** : c'est une chaîne UTF-16
+- une chaîne **absente de la fenêtre Strings** n'est pas forcément absente du programme : vérifier les **types de chaînes** recherchés
+
+<!--
+UTF-16 little-endian : pour les lettres latines, le code ASCII suivi d'un 00. La chaîne se termine par deux octets nuls.
+Les fonctions de Windows existent en deux versions : MessageBoxA (ANSI, 1 octet) et MessageBoxW (Wide, UTF-16). La version A convertit puis appelle la version W.
+Dans IDA, fenêtre Strings (Maj + F12), clic droit › Setup : cocher « Unicode C-style (16 bits) » si les chaînes UTF-16 n'apparaissent pas. Le nom exact du menu et le réglage par défaut sont À VÉRIFIER sur la version d'IDA Free de la salle. Pour convertir à la main une zone en chaîne UTF-16 : Alt + A.
+Une chaîne absente des deux recherches est sans doute construite à l'exécution ou chiffrée : c'est alors au débogueur qu'on la lira, une fois en mémoire.
+-->
+
+---
+
+
 <!-- _class: chapitre -->
 
 ### 04
@@ -585,7 +787,7 @@ Pour charger les ressources : cocher « Load resources » à l'ouverture du fich
 # IDA
 
 <!--
-⏱ 0:42 → 0:55. Faire la démonstration en direct sur le Hello World plutôt que de commenter les diapos.
+⏱ 0:52 → 1:05. Faire la démonstration en direct sur le Hello World plutôt que de commenter les diapos.
 -->
 
 ---
@@ -765,7 +967,7 @@ Miasm est développé au CEA.
 # Échauffement
 
 <!--
-⏱ 0:55 → 1:10. Deux fonctions à lire ensemble, avant de lâcher la salle sur les TP. Laisser chercher 3 à 4 minutes à chaque fois.
+⏱ 1:05 → 1:20. Deux fonctions à lire ensemble, avant de lâcher la salle sur les TP. Laisser chercher 3 à 4 minutes à chaque fois.
 -->
 
 ---
@@ -998,108 +1200,4 @@ Le push ecx du prologue réserve les 4 octets de p (voir le module Assembleur).
 Rien dans le binaire ne dit que le bloc de 8 octets est un « Point » : c'est l'analyste qui reconstruit la structure à partir des accès, et qui la déclare dans IDA (fenêtre Structures).
 Le raccourci T (appliquer un décalage de structure) est À VÉRIFIER sur la version d'IDA de la salle.
 L'ancien support proposait un troisième extrait, la factorielle récursive : il est traité dans le TP2 du module Assembleur, je ne l'ai pas repris ici.
--->
-
----
-
-<!-- _class: chapitre -->
-
-### 06
-
-# Les TP
-
-<!--
-⏱ 1:10 → 1:15
--->
-
----
-
-## L'environnement
-
-- Une **machine virtuelle Windows**, avec un **instantané** pris avant de commencer
-- **IDA** : désassembleur et débogueur
-- Un **éditeur hexadécimal**
-- De quoi écrire vos programmes : **C** ou **Python**
-
-<div class="attention">
-
-Les programmes des TP s'analysent et s'exécutent **dans la machine virtuelle**. C'est le réflexe à garder face à n'importe quel binaire.
-
-</div>
-
-<!--
-À COMPLÉTER : l'ancien support n'avait ici qu'un titre (« Installation de l'environnement pour les TP »). Préciser la VM fournie ou à installer, la version d'IDA, l'éditeur hexadécimal et le compilateur retenus, et où récupérer les binaires des TP.
-Les programmes des TP sont inoffensifs, mais un antivirus peut les signaler : ils sont compilés sans signature et contiennent parfois du chiffrement.
--->
-
----
-
-## Le programme des TP
-
-<div class="colonnes">
-<div>
-
-**TP dirigés**
-
-| Programme | Durée |
-|---|---|
-| `meridian.exe` | 1h30 |
-| `osterval.exe` | 1h30 |
-
-On les fait ensemble : n'hésitez pas à demander.
-
-</div>
-<div>
-
-**TP libres**
-
-- trois programmes de difficulté croissante
-- `CIPHERME.exe` : comprendre un chiffrement de fichiers, et écrire le déchiffreur
-
-Vous devez pouvoir **présenter votre démarche** et **répondre aux questions**.
-
-</div>
-</div>
-
-<!--
-À CONFIRMER : la liste des trois TP libres. Les notes de l'ancien module citent HACHOIR, AVME et AVME2, plus BOMBE et UNCIPHER FLAG ; l'ancien support disait seulement « 3 TP ».
-Meridian (l'ancien EZ) : six étapes progressives. Ne pas annoncer ce nombre, le trouver fait partie du défi. Contenu : (comparaisons, xor, valeur à observer au débogueur, table permutée, une suite connue), un drapeau par verrou à déposer sur la plateforme. Le nom du programme vient du fichier de configuration du CTF : à mettre à jour ici si l'univers change. Osterval (l'ancien KEYGENME) : des contraintes à découvrir une à une sur un compte et une licence ; un algorithme d'empreinte connu à reconnaître ; une contrainte écrite nulle part à déduire. Ne pas annoncer le nombre de paliers.
-Ne pas donner les algorithmes aux étudiants : les reconnaître fait partie de l'exercice.
--->
-
----
-
-## Ce qu'on attend de vous
-
-- Un **rapport** qui détaille la démarche, TP par TP : les hypothèses, ce qui les a confirmées
-- Les instructions assembleur citées dans des **blocs de code**, pas en captures d'écran
-- Les **algorithmes** identifiés dans chaque programme
-- Vos **programmes** (keygen, déchiffreur…), en C ou en Python, qui **compilent et fonctionnent**
-
-<div class="astuce">
-
-Tenez un journal pendant l'analyse : le rapport s'écrit presque tout seul.
-
-</div>
-
-<!--
-Repris des consignes de l'ancien module. À COMPLÉTER : date et mode de remise, barème, nom de l'archive. Les anciennes consignes (adresse de messagerie, date du 17 janvier, barème sur cinq TP) sont périmées et n'ont pas été reprises.
-Ancienne règle à confirmer : « tout fichier source qui ne compile pas entraîne zéro au TP », et « il n'est pas conseillé de tout faire en Python ».
--->
-
----
-
-## Pour aller plus loin
-
-- ***Reverse Engineering for Beginners*** — Dennis Yurichev, `beginners.re` : libre et gratuit
-- ***Practical Malware Analysis*** — M. Sikorski, A. Honig (No Starch Press) : la méthode, IDA, les API Windows
-- ***The IDA Pro Book*** — Chris Eagle (No Starch Press) : la référence sur l'outil
-- **Documentation Microsoft** — *PE Format* : la description officielle du format
-- **`crackmes.one`** : des programmes d'entraînement de tous niveaux, à analyser en machine virtuelle
-
-<div class="question">Des questions avant de commencer ?</div>
-
-<!--
-The IDA Pro Book date de 2011 (2e édition) : l'interface a évolué, mais les principes restent valables. À VÉRIFIER : disponibilité actuelle des sites cités.
-L'ancien support se terminait par des offres de stage de 2018 : elles ne sont pas reprises.
 -->

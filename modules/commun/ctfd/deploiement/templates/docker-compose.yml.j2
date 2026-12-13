@@ -1,0 +1,62 @@
+# {{ ansible_managed }}
+# CTFd, sa base MariaDB, son cache Redis, et Caddy en frontal (HTTPS).
+# Seul Caddy est joignable de l'extérieur ; les autres services restent sur le réseau interne.
+services:
+  ctfd:
+    image: ctfd/ctfd:{{ ctfd_version }}
+    restart: unless-stopped
+    environment:
+      - SECRET_KEY={{ vault_ctfd_secret_key }}
+      - UPLOAD_FOLDER=/var/uploads
+      - DATABASE_URL=mysql+pymysql://ctfd:{{ vault_ctfd_db_password }}@db/ctfd
+      - REDIS_URL=redis://cache:6379
+      - WORKERS={{ ctfd_workers }}
+      - LOG_FOLDER=/var/log/CTFd
+      - ACCESS_LOG=-
+      - ERROR_LOG=-
+      - REVERSE_PROXY=true
+    volumes:
+      - ./donnees/logs:/var/log/CTFd
+      - ./donnees/uploads:/var/uploads
+    depends_on:
+      - db
+      - cache
+    networks: [interne]
+
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      - MARIADB_ROOT_PASSWORD={{ vault_ctfd_db_root_password }}
+      - MARIADB_USER=ctfd
+      - MARIADB_PASSWORD={{ vault_ctfd_db_password }}
+      - MARIADB_DATABASE=ctfd
+    command: [mysqld, --character-set-server=utf8mb4, --collation-server=utf8mb4_unicode_ci, --wait_timeout=28800, --log-warnings=0]
+    volumes:
+      - ./donnees/mysql:/var/lib/mysql
+    networks: [interne]
+
+  cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - ./donnees/redis:/data
+    networks: [interne]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+{% if ctfd_tls != 'aucun' %}
+      - "443:443"
+{% endif %}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./donnees/caddy:/data
+    depends_on:
+      - ctfd
+    networks: [interne]
+
+networks:
+  interne:

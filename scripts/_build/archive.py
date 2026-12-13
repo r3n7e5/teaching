@@ -6,6 +6,7 @@ Usage (depuis n'importe où) :
     python scripts/_build/archive.py linux1                             # tout le module
     python scripts/_build/archive.py linux1 --tp 1 2 bonus --formateur  # + slides complètes, HTML, corrigés
     python scripts/_build/archive.py linux1 --tp 1 2 --corrections      # + corrections étudiant (*.correction.md)
+    python scripts/_build/archive.py asm_x86 --tp 1a                    # TP découpé en séances : tp-01a-…, tp-01b-…
 
 Contenu de l'archive étudiant :
     slides/NN-*.pdf         version étudiant des slides (diapos <!-- formateur --> retirées)
@@ -53,8 +54,9 @@ def main() -> None:
 
     decks = selection(sorted((module / 'slides').glob('[0-9][0-9]-*.md')), args.slides, r'^(\d\d)-', 'deck')
     sujets = [p for p in sorted((module / 'tp').glob('tp-*.md')) if p.name.count('.') == 1]   # ni .solution ni .correction
-    sujets = selection(sujets, [n.zfill(2) if n.isdigit() else n for n in args.tp] if args.tp else None,
-                       r'^tp-(\d\d|bonus|noel)-', 'TP')
+    # « 1 » → tp-01-…, « 1a » → tp-01a-… (TP découpé en séances), « bonus », « noel »
+    sujets = selection(sujets, [re.sub(r'^(\d)([a-z]?)$', r'0\1\2', n) for n in args.tp] if args.tp else None,
+                       r'^tp-(\d\d[a-z]?|bonus|noel)-', 'TP')
     documents = [p for p in [module / 'cadre-pedagogique.md'] if p.exists()]
     reglages = module / 'module.yaml'
     meta = read_metadata(reglages.read_text(encoding='utf-8')) if reglages.exists() else {}

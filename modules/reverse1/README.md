@@ -22,6 +22,20 @@ Le module [`asm_x86`](../asm_x86/README.md) : lire un listing x86 32 bits en syn
 | `CIPHERME` | **à faire** : à passer au même mécanisme. Seule la source (`_old/cipherme.pb`) et des notes existent |
 | `HACHOIR`, `AVME`, `AVME2`, `BOMBE` | non donnés ces dernières années ; sources dans `_old/` |
 
+## Variante pour un grand groupe (60) : exo2.exe et EZ.exe, en trois séances
+
+Pour une promotion nombreuse, sur des binaires connus du formateur : `exo2.exe` (la factorielle du TP2 d'assembleur, compilée avec Visual Studio 2012) et l'`EZ.exe` d'origine (TDM-GCC, optimisé). Sources des binaires : `exo/` ; copie distribuée : `assets/tp-01a/`.
+
+| Séance | Début (10 à 40 min) | Travail | Correction projetée |
+|---|---|---|---|
+| A · Premiers pas | **démonstration guidée** sur `exo2.exe` : [`slides/02-reverser-exo2.md`](slides/02-reverser-exo2.md) | EZ, niveaux 0 et 1 | [`slides/tp-01a-premiers-pas.solution.md`](slides/tp-01a-premiers-pas.solution.md) |
+| B · Le débogueur | [`slides/03-le-debogueur.md`](slides/03-le-debogueur.md) | le `switch`, niveaux 2 et 3 (`strtol`, `srand` / `rand`) | [`slides/tp-01b-le-debogueur.solution.md`](slides/tp-01b-le-debogueur.solution.md) |
+| C · Boucles et données | [`slides/04-boucles-et-donnees.md`](slides/04-boucles-et-donnees.md) | niveaux 4 et 5 (table de 256 octets, Fibonacci) | [`slides/tp-01c-boucles-et-donnees.solution.md`](slides/tp-01c-boucles-et-donnees.solution.md) |
+
+Sujets : `tp/tp-01a-premiers-pas.md`, `tp/tp-01b-le-debogueur.md`, `tp/tp-01c-boucles-et-donnees.md`, avec leurs corrigés (réponses vérifiées sur les binaires). Archives : `archive.py reverse1 --slides 02 --tp 1a`, puis `--slides 03 --tp 1b`, puis `--slides 04 --tp 1c`.
+
+**Avant la première séance**, sur une VM de la salle : installer le *Visual C++ 2012 Redistributable (x86)*, sans quoi `exo2.exe` ne démarre pas (`MSVCR110.dll`), et vérifier le débogueur local d'IDA Free. Les réponses d'EZ n'ont pas changé depuis des années : à utiliser pour l'entraînement, pas pour une note.
+
 ## Les TP : un mini CTF
 
 Chaque étape résolue fait afficher un drapeau, déposé sur la plateforme (CTFd) : on suit la progression de chacun, étape par étape. Les réponses et l'univers de l'année sont dans un fichier de configuration : le source des épreuves n'en contient aucune, et un générateur compile, vérifie et écrit le corrigé. Voir [`ctf/README.md`](ctf/README.md).

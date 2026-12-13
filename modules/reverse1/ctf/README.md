@@ -123,5 +123,5 @@ Le verrou 3 dépend de la bibliothèque C : le générateur reproduit le `rand` 
 ## À faire
 
 - `CIPHERME` : à passer au même mécanisme (réponses dans le `.toml`, un drapeau par étape).
-- L'import CSV de CTFd : les colonnes de `ctfd.csv` sont à vérifier sur la version installée.
+- L'import dans CTFd : fait par `modules/commun/ctfd/deploiement/importer-epreuves.py` (API, testé sur CTFd 3.8.9, chaînage et masquage des étapes compris).
 - Drapeaux propres à chaque étudiant, si le CTF devient noté : un sel par étudiant, donc un binaire par étudiant.

@@ -1,0 +1,130 @@
+---
+# Déploie CTFd sur un serveur Ubuntu (VM ou VPS) : Docker, CTFd + MariaDB + Redis, Caddy en HTTPS,
+# pare-feu, sauvegarde quotidienne.
+#
+#     ansible-playbook deployer.yml --ask-vault-pass
+#
+# Rejouable sans risque : seuls les changements de configuration relancent les services.
+# Voir README.md pour la préparation (inventaire, secrets) et les étapes après le déploiement.
+
+- name: Déployer la plateforme CTFd
+  hosts: ctfd
+  become: true
+
+  pre_tasks:
+    - name: Vérifier les secrets
+      ansible.builtin.assert:
+        that:
+          - vault_ctfd_secret_key is defined and vault_ctfd_secret_key | length >= 32
+          - vault_ctfd_db_password is defined and vault_ctfd_db_password | length >= 16
+          - vault_ctfd_db_root_password is defined and vault_ctfd_db_root_password | length >= 16
+          - "'a-remplacer' not in [vault_ctfd_secret_key, vault_ctfd_db_password, vault_ctfd_db_root_password]"
+        fail_msg: "Secrets absents ou trop courts : renseigner et chiffrer group_vars/ctfd/vault.yml (voir vault.yml.exemple)."
+        quiet: true
+
+    - name: Vérifier le mode HTTPS
+      ansible.builtin.assert:
+        that: ctfd_tls in ['public', 'interne', 'aucun']
+        fail_msg: "ctfd_tls doit valoir public, interne ou aucun."
+        quiet: true
+
+  tasks:
+    - name: Installer Docker et le pare-feu
+      ansible.builtin.apt:
+        name: [docker.io, docker-compose-v2, ufw]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Démarrer Docker au boot
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Pare-feu, SSH d'abord (ne pas se couper l'accès)
+      community.general.ufw:
+        rule: allow
+        name: OpenSSH
+
+    - name: Pare-feu, ouvrir le web
+      community.general.ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop: "{{ ['80', '443'] if ctfd_tls != 'aucun' else ['80'] }}"
+
+    - name: Pare-feu, tout le reste fermé en entrée
+      community.general.ufw:
+        state: enabled
+        policy: deny
+        direction: incoming
+
+    - name: Créer les dossiers de la plateforme
+      ansible.builtin.file:
+        path: "{{ ctfd_dossier }}/{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+      loop: ["", donnees, donnees/uploads, donnees/logs, sauvegardes]
+
+    - name: Écrire docker-compose.yml (contient les secrets)
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ ctfd_dossier }}/docker-compose.yml"
+        mode: "0600"
+      notify: Relancer CTFd
+
+    - name: Écrire la configuration de Caddy
+      ansible.builtin.template:
+        src: Caddyfile.j2
+        dest: "{{ ctfd_dossier }}/Caddyfile"
+        mode: "0644"
+      notify: Relancer CTFd
+
+    - name: Démarrer les services
+      ansible.builtin.command:
+        cmd: docker compose up -d
+        chdir: "{{ ctfd_dossier }}"
+      register: demarrage
+      changed_when: "'Started' in demarrage.stderr or 'Created' in demarrage.stderr"
+
+    - name: Script de sauvegarde
+      ansible.builtin.template:
+        src: sauvegarde.sh.j2
+        dest: /usr/local/sbin/ctfd-sauvegarde
+        mode: "0750"
+
+    - name: Sauvegarde chaque nuit à 2 h 30
+      ansible.builtin.cron:
+        name: sauvegarde CTFd
+        minute: "30"
+        hour: "2"
+        job: /usr/local/sbin/ctfd-sauvegarde
+
+  handlers:
+    - name: Relancer CTFd
+      ansible.builtin.command:
+        cmd: docker compose up -d --force-recreate
+        chdir: "{{ ctfd_dossier }}"
+      changed_when: true
+
+  post_tasks:
+    - name: Attendre que CTFd réponde, vu depuis le poste du formateur (comme les étudiants)
+      ansible.builtin.uri:
+        url: "{{ 'http' if ctfd_tls == 'aucun' else 'https' }}://{{ ctfd_domaine }}/"
+        validate_certs: "{{ ctfd_tls == 'public' }}"
+        status_code: [200, 302]
+      register: reponse
+      retries: 30
+      delay: 5
+      until: reponse.status in [200, 302]
+      delegate_to: localhost
+      become: false
+
+    - name: Étape suivante
+      ansible.builtin.debug:
+        msg: >-
+          CTFd est en ligne. Ouvrir {{ 'http' if ctfd_tls == 'aucun' else 'https' }}://{{ ctfd_domaine }}/setup
+          pour créer le compte administrateur, puis importer les épreuves (README.md, étape 4).

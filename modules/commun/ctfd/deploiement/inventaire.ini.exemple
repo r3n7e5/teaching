@@ -1,0 +1,4 @@
+# Copier en inventaire.ini et renseigner le serveur (VM ou VPS Ubuntu Server 24.04 ou plus récent).
+# Le compte doit pouvoir passer root avec sudo.
+[ctfd]
+ctfd.exemple.fr ansible_user=admin

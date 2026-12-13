@@ -41,6 +41,15 @@ Les bases du langage C : types, pointeurs, tableaux, chaînes, fonctions. **Le T
 
 **Correction du TP1 à projeter** (deck formateur, exclu de l'archive étudiant) : [`slides/tp-01-du-c-a-l-assembleur.solution.md`](slides/tp-01-du-c-a-l-assembleur.solution.md). Une ou plusieurs diapos par exercice, du 1 au 9, et l'antisèche en conclusion. Les étudiants reçoivent les slides **avec** le TP : ne pas mettre dans le cours ce que le TP demande de trouver.
 
+**Variante pour un grand groupe (60 étudiants) : le TP1 en deux séances de 1h30.** Chaque séance compte 55 min d'exercices, 25 min de correction projetée et 10 min de questions. Les questions non essentielles passent dans une partie « Si vous avez fini », non corrigée en séance.
+
+| Séance | Sujet | Correction à projeter | Exercices |
+|---|---|---|---|
+| A · les données | [`tp/tp-01a-les-donnees.md`](tp/tp-01a-les-donnees.md) | [`slides/tp-01a-les-donnees.solution.md`](slides/tp-01a-les-donnees.solution.md) (11 diapos) | 1 à 4 : types, signés, mémoire, pointeurs |
+| B · les instructions | [`tp/tp-01b-les-instructions.md`](tp/tp-01b-les-instructions.md) | [`slides/tp-01b-les-instructions.solution.md`](slides/tp-01b-les-instructions.solution.md) (13 diapos + 3 « si vous avez fini ») | 5 à 9 : chaînes, calculs, conditions, pile, synthèse |
+
+Archives : `archive.py asm_x86 --slides 01 --tp 1a`, puis `--tp 1b`. Les corrigés écrits (`.solution.md`) donnent la conduite de séance pour 60 et les réponses de « Si vous avez fini ». La version en un seul TP (`tp-01-…`) reste disponible pour les petits groupes.
+
 **Animations**, à projeter à la demande pendant le cours (deck séparé, une diapo par étape) : [`slides/02-animations.md`](slides/02-animations.md).
 
 | Animation | Contenu | Quand |

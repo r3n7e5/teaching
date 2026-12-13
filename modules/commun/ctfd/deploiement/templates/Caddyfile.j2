@@ -1,0 +1,18 @@
+# {{ ansible_managed }}
+{% if ctfd_tls == 'public' and ctfd_tls_email %}
+{
+	email {{ ctfd_tls_email }}
+}
+
+{% endif %}
+{% if ctfd_tls == 'aucun' %}
+:80 {
+{% else %}
+{{ ctfd_domaine }} {
+{% endif %}
+{% if ctfd_tls == 'interne' %}
+	tls internal
+{% endif %}
+	encode gzip
+	reverse_proxy ctfd:8000
+}

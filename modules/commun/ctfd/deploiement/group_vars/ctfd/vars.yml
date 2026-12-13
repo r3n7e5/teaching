@@ -1,0 +1,23 @@
+# Réglages de la plateforme. Les secrets sont dans vault.yml (chiffré avec ansible-vault).
+
+ctfd_version: "3.8.9"            # version testée ; changer avec prudence (sauvegarde avant)
+ctfd_dossier: /opt/ctfd
+
+# Adresse par laquelle les étudiants joignent la plateforme.
+ctfd_domaine: ctfd.exemple.fr
+
+# Mode HTTPS :
+#   public  : vrai certificat Let's Encrypt (nom de domaine public, ports 80 et 443 ouverts sur Internet)
+#   interne : certificat de la propre autorité de Caddy (réseau de l'école, sans accès depuis Internet ;
+#             les navigateurs afficheront un avertissement la première fois)
+#   aucun   : HTTP seul (salle isolée, jamais sur Internet)
+ctfd_tls: public
+
+# Adresse de messagerie pour Let's Encrypt (mode public seulement) : avis d'expiration du certificat.
+ctfd_tls_email: ""
+
+# Sauvegarde quotidienne de la base et des fichiers déposés, gardée N jours sur le serveur.
+ctfd_sauvegarde_jours: 14
+
+# Nombre de processus CTFd : 4 suffisent pour une promotion de 60.
+ctfd_workers: 4

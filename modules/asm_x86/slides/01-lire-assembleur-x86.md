@@ -224,6 +224,23 @@ Pourquoi le 32 bits dans ce cours : c'est le plus simple à lire (arguments sur 
 
 ---
 
+## Et vous ?
+
+<div class="question">Quel processeur y a-t-il dans votre PC ?</div>
+
+<div class="question">Et dans votre téléphone ?</div>
+
+<!--
+À main levée, 2 à 3 minutes, juste après la frise (Apple passe ses Mac à l'ARM), puis enchaîner sur CISC / RISC, qui donne la réponse.
+Réponses attendues :
+- PC : presque tous Intel (Core, Core Ultra) ou AMD (Ryzen) → x86-64. Les Mac récents ont une puce Apple M1, M2… → ARM. Quelques PC Windows sur ARM (Qualcomm Snapdragon X).
+- Téléphone : Qualcomm Snapdragon, Apple A17…, Samsung Exynos, MediaTek Dimensity, Google Tensor → TOUS ARM, quelle que soit la marque.
+Message : la marque du processeur n'est pas son architecture. Il y a plus de processeurs ARM que de x86 autour d'eux (téléphone, montre, box, voiture). Le x86 reste celui des PC et des serveurs, donc celui de la plupart des codes malveillants Windows : c'est pour cela qu'on l'étudie ici.
+Faire remarquer que les réflexes vus sur x86 (registres, pile, sauts) se transposent à ARM : diapo CISC et RISC juste après.
+-->
+
+---
+
 ## CISC et RISC
 
 <style scoped>

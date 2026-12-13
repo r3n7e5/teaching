@@ -106,7 +106,7 @@ Le format s'y prête encore mieux : en rétro-ingénierie, beaucoup de réponses
 
 ## Prochaines étapes
 
-1. Installer CTFd (Docker) et tester l'import d'un défi.
+1. Installer CTFd : playbook Ansible et script d'import dans [`deploiement/`](deploiement/README.md). L'import est testé sur CTFd 3.8.9 ; le déploiement complet reste à faire une fois sur le serveur retenu.
 2. Écrire les fichiers d'import du TP1 et du TP2 : énoncés complets, variantes acceptées, indices payants.
 3. Essayer en séance sur une phase, puis étendre aux TP3 et TP4 si l'effet sur la participation est visible.
 

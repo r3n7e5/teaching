@@ -1,0 +1,10 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Sauvegarde quotidienne de CTFd : la base (dump SQL) et les fichiers déposés. Gardée {{ ctfd_sauvegarde_jours }} jours.
+set -eu
+cd {{ ctfd_dossier }}
+date=$(date +%Y-%m-%d)
+mkdir -p sauvegardes
+docker compose exec -T db sh -c 'exec mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" --single-transaction ctfd' | gzip > "sauvegardes/ctfd-$date.sql.gz"
+tar -czf "sauvegardes/uploads-$date.tar.gz" -C donnees uploads
+find sauvegardes -type f -mtime +{{ ctfd_sauvegarde_jours }} -delete
